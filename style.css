@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+/* Mesma fonte pixel do jogo (assets/fonts/lalai-pixel.otf) */
+@font-face{font-family:'LalaiPixel';src:url('../../assets/fonts/lalai-pixel.otf') format('opentype');font-display:block}
+:root{--text:#eee6da;--muted:#a99fb4;--accent:#f0b43c}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#2a1d33 0%,#120d18 65%);color:var(--text);font-family:'LalaiPixel',system-ui,sans-serif}
+.app{width:min(1100px,calc(100% - 32px));margin:24px auto 40px}
+.eyebrow{font-size:11px;letter-spacing:.18em;color:var(--accent);margin:0 0 6px}
+h1{font-size:clamp(22px,4vw,32px);margin:0;font-weight:normal}
+.sub{margin:6px 0 16px;color:var(--muted);font-size:14px}
+.stage{background:#0b0810;border:1px solid #4a3346;border-radius:12px;overflow:hidden;box-shadow:0 18px 60px #0008}
+.stage{position:relative}
+/* Botão A (usar): só aparece em telas de toque; no teclado é E, Espaço ou Enter */
+.btn-a{display:none;position:absolute;right:4%;bottom:9%;width:clamp(48px,9vw,72px);height:clamp(48px,9vw,72px);border-radius:50%;border:3px solid #24121a;background:#f0e0b0;color:#b8323a;font:inherit;font-size:clamp(20px,4vw,30px);box-shadow:0 4px 0 #24121a;opacity:.85;touch-action:none;user-select:none;-webkit-user-select:none}
+.btn-a:active{transform:translateY(3px);box-shadow:0 1px 0 #24121a}
+@media (pointer:coarse){.btn-a{display:block}}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}
+.painel{margin:12px 0;padding:12px 15px;background:#1a1320;border:1px solid #3a2a40;border-radius:10px}
+.saida{margin:0;color:var(--accent);font-size:15px;min-height:1.4em}
+.tempo{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0 0;font-size:13px;color:var(--muted)}
+.tempo label{display:flex;align-items:center;gap:8px}
+.tempo input[type=range]{width:min(220px,50vw);accent-color:var(--accent)}
+.tempo .grupo{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.tempo button{font:inherit;font-size:12px;color:var(--text);background:#2a1f30;border:1px solid #4a3346;border-radius:6px;padding:5px 9px;cursor:pointer}
+.tempo button.ativo{background:var(--accent);color:#24121a;border-color:var(--accent)}
+.dica{margin:8px 0 0;color:var(--muted);font-size:13px}
+.notas{padding:14px 16px;background:#16111c;border:1px solid #2e2436;border-radius:10px;color:#c9bfd0;font-size:13px;line-height:1.55}
+.notas p{margin:7px 0 0}
+@media(max-width:650px){.app{width:calc(100% - 16px);margin:12px auto 25px}}
