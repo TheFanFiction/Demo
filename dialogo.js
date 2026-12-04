@@ -155,9 +155,9 @@ window.DialogoCirco = (function () {
   }
   function ativo() { return !!d; }
   function comecarFala(quem, texto) {
-    const dur = duracaoFala(texto);
+    const dur = cfg && cfg.manual ? 1e6 : duracaoFala(texto);
     d.bolha = { quem, texto, t: 0, dur };
-    d.dur = dur + FALA_PAUSA; d.t = 0;
+    d.dur = dur + (cfg && cfg.manual ? 0 : FALA_PAUSA); d.t = 0;
   }
   function atualizar(dt) {
     relogio += dt;
