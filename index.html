@@ -23,28 +23,19 @@
       <label>Hora <input id="tHora" type="range" min="0" max="23.75" step="0.25" value="9"> <span id="tHoraTxt">09:00</span></label>
       <span class="grupo">Clima:
         <button type="button" data-clima="auto" class="ativo">Automático</button><button type="button" data-clima="limpo">Limpo</button><button type="button" data-clima="chuva">Chuva</button><button type="button" data-clima="neve">Neve</button>
-      </span>
+      </span> 
       <span class="grupo">Velocidade:
         <button type="button" data-vel="1" class="ativo">1×</button><button type="button" data-vel="10">10×</button><button type="button" data-vel="60">60×</button>
       </span>
     </div>
     <p class="dica">Teclado: setas ou WASD para andar; E, Espaço ou Enter para usar (sentar, subir). Tablet: encoste o dedo no cenário e arraste; botão A para usar. Andar ou apertar A de novo levanta. H mostra as colisões.</p>
   </section>
-  <section class="notas">
-    <strong>O que estamos avaliando nesta versão</strong>
-    <p>A Lalai chega pela floresta junto com o Vigia, como saíram da floresta: a cena da floresta termina escurecendo e aqui a tela clareia com os dois subindo o caminho. Eles param no começo da fila, o Vigia vira para ela e a jogadora assume. O Vigia fica onde pararam (provisório e ainda sem falas). Na entrada ficam a bilheteria, a carroça e a fila. Pelo arco no alto ela entra na praça central; pelo arco de baixo da praça ela volta para a entrada.</p>
-    <p>Pelo portão do oeste da praça ela chega à área dos jabutis: um jardim com o cercado de madeira, laguinho, casinhas de palha e cocho. Os jabutis (de cartola e gravata-borboleta, como no ingresso) passeiam devagar dentro do cercado e param para olhar a Lalai quando ela chega perto. Pelo leste da praça ela chega às tendas dos habitantes: quatro tendas de estilos diferentes (listrada azul, redonda verde, de remendos e roxa com estrelas) em volta de um espaço de convivência com fogueira, troncos para sentar, mesa comprida, varal de roupas e uma carroça-casa. Os moradores entram depois, com visual e falas definidos.</p>
-    <p>Pela porta da lona grande, no norte da praça, ela entra no picadeiro: o picadeiro redondo com a estrela no centro, as arquibancadas vazias com lampadinhas, os mastros, o trapézio balançando no alto e dois holofotes passeando. A cortina dos artistas, no fundo, leva aos bastidores: lona remendada por dentro, penteadeiras com espelho de lampadinhas, canto de costura com máquina antiga e manequim, araras de figurinos, baús e materiais guardados. A Costureira e o Diário dos Habitantes entram depois, com visual definido.</p>
-    <p>Refinos a partir das referências visuais (assets/references/circus): as tendas têm porta com cortinas abertas presas por cordões dourados; a lona grande ganhou porta em arco com moldura dourada de lampadinhas e cortinas amarelas; a bilheteria ganhou placa "INGRESSOS", guichê em arco e saia listrada. Na praça entraram um carrinho de pipoca, uma barraca de prendas (bichinhos de pelúcia e pirâmide de latas) e placas de seta para os jabutis e as tendas; na área dos jabutis, uma tabuleta na paliçada. No picadeiro entraram um canhão de estrelas e uma corda bamba entre os mastros.</p>
-    <p>Coisas usáveis: as bolas do picadeiro e dos bastidores rolam quando a Lalai encosta (quicam nas paredes e não sobem nas arquibancadas). Com o A dá para sentar nos bancos, fardos de feno, tronco e tocos da fogueira, banquinhos da mesa, da penteadeira e da costura, e em qualquer fileira das arquibancadas; nos pedestais ela sobe e fica em pé. Um balãozinho "A" aparece quando dá para usar algo.</p>
-    <p>Passagem do tempo: um dia inteiro do circo dura 10 minutos e se repete sozinho, com amanhecer rosado, dia alegre, entardecer alaranjado e noite misteriosa (lanternas e lampadinhas fortes, vaga-lumes no lugar das borboletas). O relógio no canto mostra a hora com ponteiros, uma janelinha do céu com o sol ou a lua passando, lampadinhas que acendem à noite e o clima na plaquinha. O clima muda sozinho entre limpo, chuva e neve: com chuva o céu fica cinza, o chão molha e aparecem poças; com neve o chão vai ficando branco, ficam pegadas e sai fumacinha da respiração. Com chuva ou neve os jabutis vão para a frente das casinhas e se encolhem no casco. Debaixo da lona só muda a luz. O painel acima do jogo serve para testar: escolher a hora, prender um clima e acelerar o relógio.</p>
-    <p>Lá fora tem grama com florzinhas e caminhos de terra. As bandeirinhas balançam com o vento (mais forte com chuva ou neve) e os passos levantam poeira.</p>
-    <p>Mais usos com o A: pular através do aro (picadeiro e bastidores), acender o pavio do canhão (faíscas e uma fumacinha), esquentar as mãos dos lados da fogueira e, perto do laguinho, jogar pedrinhas na água (fazem ondinhas e assustam os jabutis por perto). O reflexo no laguinho é automático: a Lalai e os jabutis aparecem de ponta-cabeça na água, ondulando. Os jabutis se encolhem no casco quando a Lalai vem andando direto para eles. Entrar ou sair do picadeiro e dos bastidores fecha e abre uma cortina de veludo em vez de escurecer.</p>
-    <p>Tudo é desenhado pelo código, sem arquivos de imagem. A Lalai vista de cima é a definitiva: desenhada pixel a pixel em lalai.js a partir das referências (cabelo castanho comprido e ondulado, capa de chuva amarela com detalhes azul-marinho, jeans com barra dobrada e galochas amarelas), de frente, de costas e de lado, andando, sentada e com as mãos estendidas. Ela é a base de estilo dos outros personagens. O Vigia ainda é provisório.</p>
-  </section>
 </main>
 <script src="lalai.js"></script>
 <script src="gemeo.js"></script>
+<script src="viajante.js"></script>
+<script src="dialogo.js"></script>
+<script src="objetivos.js"></script>
 <script src="circo.js"></script>
 </body>
 </html>

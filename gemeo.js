@@ -153,6 +153,10 @@ window.GemeoTopDown = (function () {
         R(0, -7, 6, 2, P.tights); R(0, -6, 6, 1, P.tightsD);
         R(4, -5, 2, 3, P.tights); R(5, -5, 1, 3, P.tightsD);
         R(3, -2, 4, 1, P.gold); R(3, -1, 4, 2, P.boot);
+      } else if (dir === 'cima') {
+        // De costas as pernas se projetam para a frente e somem de vista: fica só o quadril apoiado no
+        // assento, um bloco reto da largura da faixa. Ele é desenhado NA FRENTE do móvel (ver GEMEO_PONTOS).
+        R(-6, -7, 12, 4, P.tights); R(-6, -4, 12, 1, P.tightsD);
       } else {
         R(-4, -7, 3, 3, P.tights); R(-3, -7, 1, 3, P.tightsD);
         R(1, -7, 3, 3, P.tights);  R(2, -7, 1, 3, P.tightsD);
@@ -279,9 +283,71 @@ window.GemeoTopDown = (function () {
     });
   }
 
-  function quadro(dir, passo, pose) {
+  // Gestos teatrais de frente (encontro com a Lalai na área dos jabutis):
+  //  'bracos'     — abre os braços para cima e para fora, ao lado da cabeça (o "ta-dá" do mestre de picadeiro);
+  //  'reverencia' — pequena reverência: cabeça e cartola baixam 3 px, olhos fechados, um braço dobrado na
+  //                 barriga e o outro aberto para o lado.
+  function spriteGesto(nome) {
+    return mk(24, 44, g => {
+      const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(12 + x, 42 + y, w, h); };
+      const hd = nome === 'reverencia' ? 3 : 0;   // quanto a cabeça desce
+      // Botas e pernas paradas
+      R(-4, -2, 4, 2, P.boot); R(0, -2, 4, 2, P.boot);
+      R(-4, -3, 4, 1, P.gold); R(0, -3, 4, 1, P.gold);
+      R(-3, -10, 2, 7, P.tights); R(-2, -10, 1, 7, P.tightsD);
+      R(1, -10, 2, 7, P.tights); R(2, -10, 1, 7, P.tightsD);
+      // Faixa e tronco
+      R(-6, -12, 12, 2, P.red); R(-6, -11, 12, 1, P.redD);
+      R(-8, -22, 16, 10, P.coat); R(-8, -13, 16, 1, P.coatD); R(-8, -22, 2, 10, P.coatL);
+      R(0, -22, 1, 10, P.coatD);
+      R(-1, -21, 1, 1, P.gold); R(-1, -18, 1, 1, P.gold); R(-1, -15, 1, 1, P.gold);
+      R(-5, -20, 10, 1, P.gold); R(-4, -17, 8, 1, P.gold);
+      if (nome === 'bracos') {
+        // braços subindo em diagonal até o lado da cabeça, luvas abertas no alto
+        R(-10, -23, 2, 2, P.coat); R(-11, -25, 2, 2, P.coat); R(-12, -27, 2, 2, P.coat);
+        R(-12, -28, 2, 1, P.gold); R(-12, -30, 2, 2, P.glove); R(-11, -30, 1, 2, P.gloveD);
+        R(8, -23, 2, 2, P.coat); R(9, -25, 2, 2, P.coat); R(10, -27, 2, 2, P.coat);
+        R(10, -28, 2, 1, P.gold); R(10, -30, 2, 2, P.glove); R(11, -30, 1, 2, P.gloveD);
+      } else {
+        // braço de fora aberto para baixo e para o lado; o outro dobrado na frente da barriga
+        R(-10, -20, 2, 2, P.coat); R(-11, -18, 2, 2, P.coat);
+        R(-11, -16, 2, 1, P.gold); R(-11, -15, 2, 2, P.glove); R(-10, -15, 1, 2, P.gloveD);
+        R(7, -20, 2, 5, P.coat);
+        R(1, -16, 7, 2, P.coat); R(1, -16, 7, 1, P.coatL);
+        R(0, -16, 1, 2, P.gold); R(-2, -16, 2, 2, P.glove); R(-1, -16, 1, 2, P.gloveD);
+      }
+      // Dragonas e gola
+      R(-9, -22, 2, 2, P.gold); R(7, -22, 2, 2, P.gold);
+      R(-9, -20, 1, 1, P.goldD); R(8, -20, 1, 1, P.goldD);
+      R(-3, -23, 6, 1, P.gold);
+      // Cabeça (desce na reverência, por cima da gola)
+      R(-4, -31 + hd, 8, 8, P.skin); R(3, -31 + hd, 1, 8, P.skinD);
+      if (hd) { R(-3, -28 + hd, 2, 1, P.eye); R(1, -28 + hd, 2, 1, P.eye); }       // olhos fechados
+      else { R(-3, -29, 2, 2, P.eye); R(-3, -29, 1, 1, P.eyeShine); R(1, -29, 2, 2, P.eye); R(1, -29, 1, 1, P.eyeShine); }
+      R(0, -27 + hd, 1, 2, P.skinD);
+      R(-5, -25 + hd, 10, 1, P.mustache);
+      R(-4, -26 + hd, 3, 1, P.mustache); R(1, -26 + hd, 3, 1, P.mustache);
+      R(-6, -26 + hd, 1, 1, P.mustache); R(-6, -27 + hd, 1, 1, P.mustache);
+      R(5, -26 + hd, 1, 1, P.mustache); R(5, -27 + hd, 1, 1, P.mustache);
+      R(-4, -26 + hd, 1, 1, P.mustacheL);
+      R(-2, -24 + hd, 4, 1, P.teeth); R(-3, -24 + hd, 1, 1, P.mouth); R(2, -24 + hd, 1, 1, P.mouth);
+      // Cartola
+      R(-4, -41 + hd, 8, 9, P.hat); R(-3, -41 + hd, 1, 9, P.hatD);
+      R(-5, -33 + hd, 10, 1, P.hat); R(-4, -35 + hd, 8, 1, P.hatBand);
+    });
+  }
+
+  // faixaVermelha: o Bobinsky VERDADEIRO é idêntico, só muda a cor da faixa da cartola
+  const FAIXA_VERMELHA = '#b8323a';
+  function quadro(dir, passo, pose, faixaVermelha) {
     if (!dir) dir = 'baixo';
     if (!passo) passo = 0;
+    const faixaAntes = P.hatBand;
+    P.hatBand = faixaVermelha ? FAIXA_VERMELHA : faixaAntes;
+    try { return quadroInterno(dir, passo, pose); } finally { P.hatBand = faixaAntes; }
+  }
+  function quadroInterno(dir, passo, pose) {
+    if (pose === 'bracos' || pose === 'reverencia') return spriteGesto(pose);
     if (pose === 'sentada') return spriteSentado(dir);
     if (pose === 'maos') return spriteMaos(dir);
     return sprite(dir, passo);

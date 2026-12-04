@@ -300,6 +300,10 @@ const quadroLalai = (dir, passo, pose) => contorno(LALAI.quadro(dir, passo, pose
 const SPR = {}; for (const d of ['baixo', 'cima', 'lado']) SPR[d] = [0, 1, 2].map(f => quadroLalai(d, f));
 const SPR_SENTADA = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_SENTADA[d] = quadroLalai(d, 0, 'sentada');
 const SPR_MAOS = { cima: quadroLalai('cima', 0, 'maos'), lado: quadroLalai('lado', 0, 'maos') };
+// Pendurada pelas mãos (de costas): 0 pernas juntas, 1 e 2 balançando. Mãos nas linhas 2–4 do quadro, sola na 38.
+const SPR_PENDURADA = [0, 1, 2].map(f => quadroLalai('cima', f, 'pendurada'));
+// Carregando um Robson nos braços (anda mais devagar; o jabuti é desenhado por cima, ou atrás quando de costas)
+const SPR_CARREGA = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_CARREGA[d] = [0, 1, 2].map(f => quadroLalai(d, f, 'carregando'));
 const PASSOS = [1, 0, 2, 0];
 // Vigia da Entrada (o mesmo Vigia da floresta): quepe escuro com distintivo, cabelo e bigode grisalhos,
 // uniforme azul-marinho com botões dourados e bolsa de couro a tiracolo. Chega ao circo junto com a Lalai.
@@ -345,12 +349,445 @@ function spriteVigia(dir, f) { // f: 0 parado, 1 e 2 passos (como a personagem)
   }), V.out);
 }
 const SPR_VIGIA = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_VIGIA[d] = [0, 1, 2].map(f => spriteVigia(d, f));
+// Pescador do deck (PROVISÓRIO, como o Vigia): sentado de perfil no banquinho, chapéu de palha de aba larga,
+// barba grisalha e casaco de trabalho, com a vara apontada para a correnteza. Ele ainda não tem ficha no
+// Livro dos Habitantes, então isto é só a silhueta — o visual definitivo vem quando o usuário o escrever.
+const PE = { hat: '#d2ac5a', hatD: '#a07c30', fita: '#8a5a34', skin: '#e0a878',
+  coatL: '#5e8162', coat: '#4c6c50', coatD: '#33503a', cinto: '#6a4a2c',
+  pants: '#6a5038', pantsL: '#8a6a4a', pantsD: '#473424', boot: '#2a2018',
+  barba: '#c4c0b6', vara: '#8a5a34', varaL: '#b89060', out: '#24121a' };
+const PESCADOR_OX = 14, PESCADOR_OY = 45;
+// Onde fica a mão que segura o cabo da vara, em cada pose, a partir do apoio dos pés
+const PESC_MAO = { parado: [8, -20], puxando: [6, -25], lancando: [10, -16] };
+function spritePescador(pose) {
+  return contorno(mk(26, 46, g => {
+    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(13 + x, 44 + y, w, h); };
+    const i = pose === 'puxando' ? -1 : pose === 'lancando' ? 1 : 0; // o tronco joga para trás ao puxar
+    const [mx, my] = PESC_MAO[pose];
+    // De perfil parado as duas pernas ficam juntas, formando uma só: a de trás só aparece como sombra
+    R(-3, -12, 4, 10, PE.pantsD); R(-4, -2, 5, 2, PE.boot);
+    R(-1, -12, 4, 10, PE.pants); R(-1, -12, 4, 1, PE.pantsL); R(-1, -2, 6, 2, PE.boot);
+    R(-5 + i, -24, 10, 13, PE.coat); R(-5 + i, -24, 10, 2, PE.coatL); // ombro pegando a luz de cima
+    R(3 + i, -23, 2, 11, PE.coatD);                                    // a frente do casaco, na sombra
+    R(-5 + i, -16, 10, 1, PE.cinto); R(-5 + i, -12, 10, 1, PE.coatD);
+    R(-1 + i, my + 1, mx - i + 2, 3, PE.coatD);                        // braço de trás
+    R(-1 + i, my - 2, mx - i + 2, 3, PE.coatL);                        // braço da frente
+    R(mx - 1, my - 2, 3, 4, PE.skin);                                  // as duas mãos no cabo
+    R(-3 + i, -33, 7, 9, PE.skin);                                     // rosto de perfil, virado para a direita
+    R(-5 + i, -32, 2, 4, PE.barba);                                    // cabelo saindo por trás do chapéu
+    R(2 + i, -31, 1, 2, PE.out);                                       // olho
+    // A barba fica na FRENTE do rosto, do lado para onde ele olha, e avança além do queixo
+    R(0 + i, -29, 5, 2, PE.barba); R(-2 + i, -27, 8, 4, PE.barba); R(1 + i, -23, 4, 1, PE.barba);
+    R(-8 + i, -35, 15, 2, PE.hatD); R(-4 + i, -39, 8, 4, PE.hat); R(-4 + i, -36, 8, 1, PE.fita);
+  }), PE.out);
+}
+const SPR_PESCADOR = { parado: spritePescador('parado'), puxando: spritePescador('puxando'), lancando: spritePescador('lancando') };
+// Quadros de caminhada, para ele ir do deck à fogueira e da fogueira à tenda (mesma escala do sprite de pesca)
+function spritePescadorAnda(dir, f) {
+  return contorno(mk(26, 46, g => {
+    const bob = f ? -1 : 0;
+    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(13 + x, 44 + y, w, h); };
+    const S = (x, y, w, h, c) => R(x, y + bob, w, h, c); // o corpo sobe no passo
+    if (dir !== 'lado') {
+      const ly = f === 1 ? -1 : 0, ry = f === 2 ? -1 : 0, la = f === 1 ? 1 : f === 2 ? -1 : 0;
+      R(-5, -12 + ly, 4, 10, PE.pants); R(-5, -2 + ly, 4, 2, PE.boot);
+      R(1, -12 + ry, 4, 10, PE.pants); R(1, -2 + ry, 4, 2, PE.boot);
+      S(-8, -23 + la, 3, 9, PE.coatD); S(-8, -14 + la, 3, 1, PE.skin);
+      S(5, -23 - la, 3, 9, PE.coatD); S(5, -14 - la, 3, 1, PE.skin);
+      S(-6, -24, 12, 13, PE.coat); S(-6, -24, 12, 2, PE.coatL);
+      S(-6, -16, 12, 1, PE.cinto); S(-6, -12, 12, 1, PE.coatD);
+      if (dir === 'baixo') {
+        S(-4, -33, 8, 9, PE.skin);
+        S(-3, -30, 1, 2, PE.out); S(2, -30, 1, 2, PE.out);
+        S(-4, -28, 8, 5, PE.barba); S(-2, -23, 4, 1, PE.barba); // barba por cima do queixo
+      } else {
+        S(-4, -33, 8, 8, PE.skin);
+        S(-5, -32, 2, 5, PE.barba); S(3, -32, 2, 5, PE.barba);  // de costas só o cabelo dos lados
+      }
+      S(-7, -35, 14, 2, PE.hatD); S(-4, -39, 8, 4, PE.hat); S(-4, -36, 8, 1, PE.fita);
+    } else {
+      const fx = f === 1 ? 1 : f === 2 ? -1 : 0;
+      // paradas as pernas se sobrepõem (uma só); no passo elas se abrem para a frente e para trás
+      R(-3 - fx, -12, 4, 10, PE.pantsD); R(-4 - fx, -2, 5, 2, PE.boot);
+      R(-1 + fx, -12, 4, 10, PE.pants); R(-1 + fx, -12, 4, 1, PE.pantsL); R(-1 + fx, -2, 6, 2, PE.boot);
+      S(-5, -24, 10, 13, PE.coat); S(-5, -24, 10, 2, PE.coatL);
+      S(3, -23, 2, 11, PE.coatD); S(-5, -16, 10, 1, PE.cinto); S(-5, -12, 10, 1, PE.coatD);
+      S(-1 - fx, -22, 4, 8, PE.coatD); S(-1 - fx, -14, 4, 1, PE.skin); // o braço balançando
+      S(-3, -33, 7, 9, PE.skin); S(-5, -32, 2, 4, PE.barba);
+      S(2, -31, 1, 2, PE.out);
+      S(0, -29, 5, 2, PE.barba); S(-2, -27, 8, 4, PE.barba); S(1, -23, 4, 1, PE.barba);
+      S(-8, -35, 15, 2, PE.hatD); S(-4, -39, 8, 4, PE.hat); S(-4, -36, 8, 1, PE.fita);
+    }
+  }), PE.out);
+}
+const SPR_PESC_ANDA = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_PESC_ANDA[d] = [0, 1, 2].map(f => spritePescadorAnda(d, f));
+// Sentado no tronco da fogueira, de costas para a câmera e de frente para o fogo. Como nas outras poses
+// sentadas, o tronco e a cabeça descem (drop) e as pernas são redesenhadas curtas, encostando na barra.
+const SPR_PESC_SENTADO = { cima: contorno(mk(26, 46, g => {
+  const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(13 + x, 44 + y, w, h); };
+  // De costas as pernas se projetam para a frente e somem de vista: fica só o quadril apoiado no assento,
+  // um bloco reto da largura do casaco. Ele é desenhado NA FRENTE do tronco (ver PESC_SENTADO).
+  R(-6, -7, 12, 4, PE.pants); R(-6, -7, 12, 1, PE.pantsL); R(-6, -4, 12, 1, PE.pantsD);
+  R(-8, -19, 3, 9, PE.coatD); R(-8, -10, 3, 2, PE.skin);           // braços com as mãos apoiadas
+  R(5, -19, 3, 9, PE.coatD);  R(5, -10, 3, 2, PE.skin);
+  R(-6, -20, 12, 13, PE.coat); R(-6, -20, 12, 2, PE.coatL);
+  R(-6, -12, 12, 1, PE.cinto); R(-6, -8, 12, 1, PE.coatD);
+  R(-4, -29, 8, 8, PE.skin);                                        // a nuca
+  R(-5, -28, 2, 5, PE.barba); R(3, -28, 2, 5, PE.barba);           // o cabelo aparecendo dos lados
+  R(-7, -31, 14, 2, PE.hatD); R(-4, -35, 8, 4, PE.hat); R(-4, -32, 8, 1, PE.fita);
+}), PE.out) };
+// O pescador é um só objeto, que troca de área conforme a rotina (ver rotinaPescador)
+const PESCADOR = { tipo: 'pescador', x: 368, y: 186, dir: 'lado', esquerda: false, andando: false, anim: 0,
+  olhaJogadora: false, ox: PESCADOR_OX, oy: PESCADOR_OY, rx: 8, hw: 7,
+  sprPesca: { lado: [SPR_PESCADOR.parado] }, sprites: null, sprSent: SPR_PESC_SENTADO,
+  fase: 'esperando', t: 0, dur: 8, pose: 'parado', balde: [352, 181], // boca do balde que fica atrás dele
+  local: 'deck', viagem: null, perna: 0, ponto: 0 };
+PESCADOR.sprites = PESCADOR.sprPesca;
+// ---- A pescaria
+// Realista e devagar. Ele lança e espera bastante: o peixe belisca a isca várias vezes antes de morder — ou
+// nem morde, e ele recolhe a linha vazia. Quando morde, ele fisga, e começa a briga: o peixe corre de um lado
+// para o outro debaixo d'água, a linha fica esticada e a vara enverga, e o peixe pode se soltar do anzol a
+// qualquer momento. Só quem vence a briga sai da água e vai para o balde — mais ou menos dois lances em cada
+// cinco. O sidequest em que ele entrega um peixe à Lalai entra depois, por cima disto: nada aqui depende de
+// fala nem de progresso.
+// Depois de tirar o peixe da água ele não o arremessa no balde: tira do anzol ainda virado para o rio
+// (tirando), encosta a vara na beira do deck e VIRA para o balde que fica atrás dele (virando), abaixa e
+// solta o peixe lá dentro (guardando), e volta a pegar a vara (voltando) antes de lançar de novo.
+const PESC_DUR = { lancando: 1.3, fisgada: 0.9, escapou: 2.0, recolhendo: 3.0, puxando: 1.8,
+  tirando: 1.6, virando: 0.6, guardando: 1.8, voltando: 0.8 };
+const PESC_POSE = { lancando: 'lancando', esperando: 'parado', escapou: 'parado', fisgada: 'puxando',
+  brigando: 'puxando', recolhendo: 'puxando', puxando: 'puxando',
+  tirando: 'puxando', virando: 'parado', guardando: 'lancando', voltando: 'parado' };
+const PESC_DE_COSTAS = { virando: true, guardando: true }; // virado para o balde, de costas para a água
+function pescadorFase(n, fase) {
+  n.fase = fase; n.t = 0;
+  n.dur = fase === 'esperando' ? 10 + Math.random() * 16   // espera longa, como numa pescaria de verdade
+        : fase === 'brigando' ? 5 + Math.random() * 5
+        : PESC_DUR[fase];
+  n.pose = PESC_POSE[fase];
+  n.esquerda = !!PESC_DE_COSTAS[fase];
+  n.sprites.lado[0] = SPR_PESCADOR[n.pose];
+}
+// A vara, a linha, a boia e o peixe ficam fora do sprite para poderem girar e viajar pela água.
+const PESC_ALVO = [448, 130], PESC_COMP = 31; // onde a isca cai e o comprimento da vara
+// Onde o peixe fisgado está durante a briga: corre para os lados debaixo d'água, afunda e volta
+const posBriga = (n, t) => [PESC_ALVO[0] + Math.sin(t * 1.6 + n.semente) * 15 + Math.sin(t * 3.3 + n.semente * 2) * 5,
+                            PESC_ALVO[1] + 3 + Math.sin(t * 2.2 + n.semente) * 4];
+function ondinhas(x, y, t, forca) { // anéis abrindo na água em volta da boia ou do peixe
+  if (clima.neveChao > 0.5) return;
+  ctx.fillStyle = 'rgba(200,228,246,0.5)';
+  for (let j = 0; j < 2; j++) {
+    const kk = (t * (0.5 + forca) + j * 0.5) % 1, r = 3 + kk * (8 + 6 * forca);
+    ctx.globalAlpha = (0.3 + 0.35 * forca) * (1 - kk);
+    for (let s = 0; s < 22; s++) { const a2 = s / 22 * Math.PI * 2; ctx.fillRect(Math.round(x + Math.cos(a2) * r), Math.round(y + Math.sin(a2) * r * 0.42), 1, 1); }
+  }
+  ctx.globalAlpha = 1;
+}
+function respingos(x, y, t, forca) { // gotinhas pulando da água
+  if (clima.neveChao > 0.5) return;
+  ctx.fillStyle = '#e4f0f8';
+  for (let i = 0; i < 6; i++) {
+    const ciclo = t * 2.2 + i / 6, p = ciclo % 1, ang = i * 1.05 + Math.floor(ciclo) * 0.7;
+    ctx.globalAlpha = forca * (1 - p);
+    ctx.fillRect(Math.round(x + Math.cos(ang) * (2 + 6 * p)), Math.round(y - Math.sin(Math.PI * p) * 6 + Math.sin(ang) * 2), 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+function desenharBoia(x, y) {
+  ctx.fillStyle = C.out; ctx.fillRect(x - 2, y - 2, 5, 5);
+  ctx.fillStyle = C.red; ctx.fillRect(x - 1, y - 1, 3, 2);
+  ctx.fillStyle = C.cream; ctx.fillRect(x - 1, y + 1, 3, 1);
+}
+function linhaPendurada(x, y, t) { // sem peixe: a linha frouxa caindo da ponta, com a boia balançando
+  const bal = Math.round(Math.sin(t * 2) * 1.5);
+  ctx.fillStyle = 'rgba(236,236,222,0.72)';
+  for (let i = 0; i <= 9; i++) ctx.fillRect(Math.round(x + bal * i / 9), Math.round(y) + i, 1, 1);
+  desenharBoia(Math.round(x) + bal, Math.round(y) + 11);
+}
+// Enquanto guarda o peixe, a vara fica encostada na beira do deck, apontada para a água
+const VARA_ENCOSTADA = [[382, 190], [407, 159]];
+function desenharVaraEncostada(t) {
+  const [[x0, y0], [x1, y1]] = VARA_ENCOSTADA, n = Math.round(Math.hypot(x1 - x0, y1 - y0));
+  for (let i = 0; i <= n; i++) {
+    const p = i / n;
+    ctx.fillStyle = p > 0.78 ? PE.varaL : PE.vara;
+    ctx.fillRect(Math.round(x0 + (x1 - x0) * p), Math.round(y0 + (y1 - y0) * p), 1, 1);
+  }
+  linhaPendurada(x1, y1, t);
+}
+// Peixe deitado, visto de cima (rabo à esquerda, cabeça à direita), indo do cru (0) ao assado (1).
+// Ocupa de (x-1, y-1) a (x+12, y+5), já com o contorno.
+// Peixe deitado de lado: rabo à esquerda, cabeça à direita. A cabeça é a parte mais alta; o corpo afina
+// até o pedúnculo e termina numa cauda pequena em forquilha. Ocupa (x-1,y-1)..(x+12,y+5) com o contorno.
+const PEIXE_COLUNAS = [[1, 1], [1, 3], [2, 2], [1, 3], [0, 4], [0, 4], [0, 4], [0, 4], [0, 4], [0, 4], [0, 4], [1, 4]];
+// Folha de bananeira que serve de prato embaixo do peixe deitado em (x, y): oval de pontas finas com a nervura no meio.
+function folhaServir(x, y) {
+  const cx = x + 5.5, cy = y + 2;
+  for (let py = -5; py <= 5; py++) for (let px = -10; px <= 10; px++) {
+    const d = (px / 9.5) ** 2 + (py / 4.6) ** 2;
+    if (d > 1.25) continue;
+    ctx.fillStyle = d > 0.95 ? '#1e3a1c' : py === 0 ? '#8cc068' : py < 0 ? '#5a9a44' : '#478636';
+    ctx.fillRect(Math.round(cx + px), Math.round(cy + py), 1, 1);
+  }
+}
+function peixeDeitado(x, y, tostado) {
+  const cru = [154, 176, 192], pronto = [196, 132, 56];
+  const cor = f => 'rgb(' + cru.map((v, i) => Math.min(255, Math.round((v + (pronto[i] - v) * tostado) * f))).join(',') + ')';
+  const px = (dx, r) => dx === 0 ? r === 1 || r === 3 : r >= PEIXE_COLUNAS[dx][0] && r <= PEIXE_COLUNAS[dx][1];
+  ctx.fillStyle = C.out;
+  PEIXE_COLUNAS.forEach((c, dx) => { for (let r = c[0]; r <= c[1]; r++) if (px(dx, r)) ctx.fillRect(x + dx - 1, y + r - 1, 3, 3); });
+  PEIXE_COLUNAS.forEach((c, dx) => {
+    for (let r = c[0]; r <= c[1]; r++) {
+      if (!px(dx, r)) continue;
+      ctx.fillStyle = dx <= 2 ? cor(0.82)                     // rabo
+                    : r === c[0] ? cor(1.12)                 // lombo pegando luz
+                    : dx >= 9 ? cor(1.05) : cor(1);          // cabeça / corpo
+      ctx.fillRect(x + dx, y + r, 1, 1);
+    }
+  });
+  ctx.fillStyle = cor(0.8); ctx.fillRect(x + 9, y + 1, 1, 3);    // guelra
+  ctx.fillStyle = C.out; ctx.fillRect(x + 10, y + 1, 1, 1);      // olho
+  ctx.fillRect(x + 11, y + 3, 1, 1);                             // boca
+  if (tostado > 0.3) {                                            // as marcas da grelha vão escurecendo
+    ctx.globalAlpha = Math.min(1, (tostado - 0.3) / 0.4); ctx.fillStyle = '#5a3418';
+    for (const dx of [3, 6]) { ctx.fillRect(x + dx, y + 3, 1, 1); ctx.fillRect(x + dx + 1, y + 2, 1, 1); ctx.fillRect(x + dx + 2, y + 1, 1, 1); }
+    ctx.globalAlpha = 1;
+  }
+}
+function desenharPeixe(x, y, t) { // peixe pendurado na linha, se debatendo
+  const flop = Math.round(Math.sin(t * 13) * 2);
+  ctx.fillStyle = C.out; ctx.fillRect(x - 3, y - 2, 6, 11);
+  ctx.fillStyle = '#92aec4'; ctx.fillRect(x - 2, y - 1, 4, 9);
+  ctx.fillStyle = '#cfe0ea'; ctx.fillRect(x - 2, y - 1, 1, 9);
+  ctx.fillStyle = C.out; ctx.fillRect(x - 3 + flop, y + 8, 7, 4);
+  ctx.fillStyle = '#7a94ac'; ctx.fillRect(x - 2 + flop, y + 9, 5, 2);
+  ctx.fillStyle = C.cream; ctx.fillRect(x - 1, y, 1, 1);
+}
+function desenharPescaria(n, t) {
+  const k = clamp01(n.t / n.dur);
+  if (PESC_DE_COSTAS[n.fase]) {
+    // Virado para o balde: a vara fica encostada e ele leva o peixe com a mão. A mão é a mesma da pose
+    // parada, espelhada, porque agora ele olha para a esquerda.
+    desenharVaraEncostada(t);
+    const mao = [n.x - PESC_MAO.parado[0] - 1, n.y + PESC_MAO.parado[1] + 1];
+    if (n.fase === 'virando') { desenharPeixe(Math.round(mao[0]), Math.round(mao[1]), t); return; }
+    // Guardando: abaixa o peixe até a boca do balde e solta — o que passa da borda some lá dentro
+    const [bx, by] = n.balde, s = clamp01(k / 0.7);
+    if (s < 1) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, by); ctx.clip();
+      desenharPeixe(Math.round(mao[0] + (bx - mao[0]) * s), Math.round(mao[1] + (by + 3 - mao[1]) * s), t);
+      ctx.restore();
+    }
+    if (k > 0.55 && k < 0.95) respingos(bx, by, t, 1 - (k - 0.55) / 0.4); // a água do balde espirrando
+    return;
+  }
+  const [mx, my] = PESC_MAO[n.pose], hx = n.x + mx, hy = n.y + my, [AX, AY] = PESC_ALVO;
+  // ponta: 'boia', 'peixe' ou 'nada' (isca debaixo d'água); enverga: quanto a ponta da vara cede para a
+  // linha; frouxa: quanto a linha cai em arco (0 = esticada); onda/gotas: força das ondinhas e respingos;
+  // pendurada: a linha só cai solta da ponta, com a boia balançando (o peixe já saiu do anzol)
+  let ang = -0.62, ix = AX, iy = AY, ponta = 'boia', enverga = 0, frouxa = 3, agua = true, onda = 0.15, gotas = 0,
+    pendurada = false;
+  if (n.fase === 'lancando') {             // a vara varre de trás para a frente e a boia voa em arco
+    ang = -1.5 + 1.25 * k;
+    const px = hx + Math.cos(ang) * PESC_COMP, py = hy + Math.sin(ang) * PESC_COMP, s = clamp01((k - 0.45) / 0.55);
+    ix = px + (AX - px) * s; iy = py + (AY - py) * s - 28 * Math.sin(Math.PI * s);
+    agua = s >= 0.98; onda = 0;
+  } else if (n.fase === 'esperando') {     // a boia boiando; de vez em quando o peixe belisca sem morder
+    const b = n.belisco > 0 ? Math.sin((0.4 - n.belisco) / 0.4 * Math.PI) : 0;
+    ang = -0.62 + 0.015 * Math.sin(t * 0.6) - 0.05 * b;   // a ponta da vara acusa a beliscada
+    iy = AY + Math.round(Math.sin(t * 1.1) * 1.5 + 2 * b);
+    onda = 0.15 + 0.5 * b;
+    if (n.t < 0.6) gotas = 1 - n.t / 0.6;                  // o respingo de quando a boia caiu
+  } else if (n.fase === 'fisgada') {       // mordeu de verdade: a boia afunda e ele dá o tranco na vara
+    ang = -0.62 - 0.4 * Math.sin(Math.PI * Math.min(1, k * 1.4));
+    ix = AX + Math.round(Math.sin(t * 20) * 1.5); iy = AY + 1 + 4 * k;
+    ponta = k > 0.35 ? 'nada' : 'boia'; enverga = 5 * k; frouxa = 3 * (1 - k); onda = 0.6; gotas = 0.8;
+  } else if (n.fase === 'brigando') {      // a briga: o peixe corre debaixo d'água e a vara enverga
+    [ix, iy] = posBriga(n, t);
+    ang = -0.95 + 0.12 * Math.sin(t * 2.6);
+    enverga = 7 + 3 * Math.sin(t * 4.1); frouxa = 0; ponta = 'nada';
+    onda = 0.7; gotas = 0.35 + 0.5 * Math.max(0, Math.sin(t * 5.3));
+  } else if (n.fase === 'escapou') {       // o anzol solta: a linha afrouxa de uma vez e a boia volta à tona
+    ang = -0.95 + 0.35 * k;
+    ix = n.fugaX; iy = n.fugaY - 3 * k;
+    frouxa = 12 - 6 * k; onda = 0.5 * (1 - k); gotas = k < 0.2 ? 1 - k / 0.2 : 0;
+  } else if (n.fase === 'recolhendo') {    // recolhe a linha vazia devagar, a boia vindo pela água
+    const [x0, y0] = n.de, s = k * k;
+    ang = -0.62 - 0.5 * k;
+    ix = x0 + (hx + 14 - x0) * s; iy = y0 + (hy - 12 - y0) * s;
+    agua = s < 0.55; onda = 0.25; frouxa = 2;
+  } else if (n.fase === 'puxando') {       // venceu a briga: o peixe rompe a água se debatendo e sobe pelo ar
+    const [x0, y0] = n.de, s = k * k;
+    ang = -0.4 - 0.9 * k; enverga = 4 * (1 - k);
+    ix = x0 + (hx + 12 - x0) * s; iy = y0 + (hy - 12 - y0) * s;
+    agua = s < 0.15; ponta = agua ? 'nada' : 'peixe'; gotas = s < 0.3 ? 1 : 0; onda = 0.6; frouxa = 1;
+  } else if (n.fase === 'tirando') {       // ainda virado para a água: traz o peixe para perto e tira do anzol
+    ang = -1.25 + 0.15 * k;
+    const s = clamp01(k / 0.7), de = [hx + 12, hy - 12], para = [n.x + 9, n.y - 19];
+    ix = de[0] + (para[0] - de[0]) * s; iy = de[1] + (para[1] - de[1]) * s;
+    agua = false; ponta = 'peixe'; frouxa = 1;
+    pendurada = k > 0.7;                    // já está na mão dele: a boia fica balançando na ponta da vara
+  } else {                                  // voltando: pega a vara de volta, ainda com a boia pendurada
+    ang = -1.35 + 0.73 * k; agua = false; ponta = 'nada'; pendurada = true;
+  }
+  // A vara: uma curva da mão até a ponta, que cede na direção da linha quando o peixe puxa
+  const tx0 = hx + Math.cos(ang) * PESC_COMP, ty0 = hy + Math.sin(ang) * PESC_COMP;
+  const lx = ix - tx0, ly = iy - ty0, ld = Math.hypot(lx, ly) || 1;
+  const tx = tx0 + lx / ld * enverga, ty = ty0 + ly / ld * enverga;
+  const cx = hx + Math.cos(ang) * PESC_COMP * 0.55, cy = hy + Math.sin(ang) * PESC_COMP * 0.55;
+  for (let i = 0; i <= PESC_COMP; i++) {
+    const p = i / PESC_COMP, q = 1 - p;
+    ctx.fillStyle = p > 0.78 ? PE.varaL : PE.vara;
+    ctx.fillRect(Math.round(q * q * hx + 2 * q * p * cx + p * p * tx), Math.round(q * q * hy + 2 * q * p * cy + p * p * ty), 1, 1);
+  }
+  if (n.fase === 'brigando' && clima.neveChao <= 0.5) { // a sombra do peixe fisgado, se debatendo debaixo d'água
+    const rabo = Math.sin(t * 9) > 0 ? -1 : 0;
+    ctx.fillStyle = 'rgba(14,32,50,0.5)';
+    ctx.fillRect(Math.round(ix) - 4, Math.round(iy) + 2, 8, 3); ctx.fillRect(Math.round(ix) + 4, Math.round(iy) + 2 + rabo, 3, 2);
+  }
+  if (pendurada) linhaPendurada(tx, ty, t);
+  else { // a linha, da ponta da vara até a boia ou o peixe
+    const passos = Math.max(2, Math.round(Math.hypot(ix - tx, iy - ty)));
+    ctx.fillStyle = frouxa === 0 ? 'rgba(246,246,234,0.9)' : 'rgba(236,236,222,0.72)'; // esticada brilha mais
+    for (let i = 0; i <= passos; i++) {
+      const p = i / passos;
+      ctx.fillRect(Math.round(tx + (ix - tx) * p), Math.round(ty + (iy - ty) * p + Math.sin(p * Math.PI) * frouxa), 1, 1);
+    }
+  }
+  if (agua && onda > 0) ondinhas(ix, iy, t, onda);
+  if (gotas > 0) respingos(ix, iy, t, gotas);
+  if (ponta === 'peixe') desenharPeixe(Math.round(ix), Math.round(iy), t);
+  else if (ponta === 'boia') desenharBoia(Math.round(ix), Math.round(iy));
+}
+function atualizarPescador(n, dt) {
+  n.t += dt;
+  if (n.fase === 'esperando') { // beliscadas: o peixe mexe na isca sem morder
+    n.belisco = Math.max(0, (n.belisco || 0) - dt);
+    if (n.belisco === 0 && Math.random() < dt / 3.5) n.belisco = 0.4;
+  }
+  if (n.fase === 'brigando' && Math.random() < dt * n.fuga) { // o anzol solta e o peixe vai embora
+    [n.fugaX, n.fugaY] = posBriga(n, relogio);
+    pescadorFase(n, 'escapou');
+    return;
+  }
+  if (n.t < n.dur) return;
+  switch (n.fase) {
+    case 'lancando': pescadorFase(n, 'esperando'); break;
+    case 'esperando':                                      // às vezes nada morde e ele recolhe a linha vazia
+      if (Math.random() < 0.72) pescadorFase(n, 'fisgada');
+      else { n.de = PESC_ALVO.slice(); pescadorFase(n, 'recolhendo'); }
+      break;
+    case 'fisgada': n.fuga = 0.05 + Math.random() * 0.06; n.semente = Math.random() * 6.28; pescadorFase(n, 'brigando'); break;
+    case 'brigando': n.de = posBriga(n, relogio); pescadorFase(n, 'puxando'); break;   // venceu a briga
+    case 'escapou': n.de = [n.fugaX, n.fugaY - 3]; pescadorFase(n, 'recolhendo'); break;
+    case 'puxando': pescadorFase(n, 'tirando'); break;
+    case 'tirando': pescadorFase(n, 'virando'); break;     // encosta a vara e vira para o balde
+    case 'virando': pescadorFase(n, 'guardando'); break;
+    case 'guardando': pescadorFase(n, 'voltando'); break;  // vira de novo para a água e pega a vara
+    default: pescadorFase(n, 'lancando');                  // voltando ou recolhendo: lança de novo
+  }
+}
+
+// ---- Rotina do dia do pescador
+// Ele pesca de dia, ao entardecer passa um tempo junto da fogueira das tendas e à noite recolhe-se na
+// terceira tenda (a de remendos) para dormir — de noite não pesca. A travessia é feita andando de verdade:
+// ele sai pelo portão do deck e aparece no portão das tendas, e some porta adentro quando vai dormir.
+const PESC_HORA = h => (h >= 7 && h < 17) ? 'deck' : (h >= 17 && h < 20.5) ? 'fogueira' : 'tenda';
+const PESC_ORDEM = ['deck', 'fogueira', 'tenda'], PESC_VEL = 34;
+// Sentar no tronco segue a mesma geometria da Lalai no mesmo tronco (uso(..., 330, 286, 3, 20, 12)):
+// ele para em pé na frente da madeira e, ao sentar, o ponto de apoio sobe para a altura do assento e a
+// ordem de desenho passa a ser a da madeira + 0,5, para o corpo dele ficar NA FRENTE do tronco.
+const PESC_TRONCO = [330, 293];           // onde ele para em pé, na frente do tronco
+// Ordem NA FRENTE da madeira (286,5 > 286): é a calça apoiada em cima do tronco que mostra que ele sentou
+const PESC_SENTADO = [330, 282, 286.5];   // x, apoio no assento, ordem de desenho
+const PESC_VIAGENS = {
+  // No deck ele só anda em cima da madeira: sobe um pouco na cabeça do deck (por cima do balde), vai até
+  // a passarela, desce por ela até a margem e só então segue pela grama — nunca corta pela água.
+  'deck>fogueira': [
+    { area: 'deck', pts: [[368, 170], [330, 170], [330, 256], [332, 352]] },
+    { troca: 'tendas', em: [332, 110] },
+    // contorna a fogueira pela direita e chega ao tronco por baixo, sem atravessar nem o fogo nem o tronco
+    { area: 'tendas', pts: [[330, 160], [356, 214], [360, 266], [358, 292], PESC_TRONCO] }
+  ],
+  'fogueira>deck': [
+    { area: 'tendas', pts: [[358, 292], [360, 266], [356, 214], [330, 160], [332, 104]] },
+    { troca: 'deck', em: [332, 346] },
+    { area: 'deck', pts: [[332, 300], [330, 256], [330, 170], [368, 170], [368, 186]] }
+  ],
+  'fogueira>tenda': [
+    { area: 'tendas', pts: [[368, 290], [398, 212], [410, 176]] },
+    { some: true }
+  ],
+  'tenda>fogueira': [
+    { aparece: 'tendas', em: [410, 176] },
+    { area: 'tendas', pts: [[398, 212], [368, 290], PESC_TRONCO] }
+  ]
+};
+function pescadorNaArea(n, id) { // tira ele de onde estiver e põe na área pedida (null = dentro da tenda)
+  for (const a of Object.values(AREAS)) { const i = a.npcs.indexOf(n); if (i >= 0) a.npcs.splice(i, 1); }
+  if (id) AREAS[id].npcs.push(n);
+}
+function rotinaPescador(n, dt) {
+  const alvo = PESC_HORA(tempo.hora);
+  if (!n.viagem && n.local !== alvo) { // monta o trajeto passando pelos pontos intermediários
+    const de = PESC_ORDEM.indexOf(n.local), para = PESC_ORDEM.indexOf(alvo), passo = de < para ? 1 : -1;
+    const pernas = [];
+    for (let i = de; i !== para; i += passo) pernas.push(...PESC_VIAGENS[PESC_ORDEM[i] + '>' + PESC_ORDEM[i + passo]]);
+    if (n.local === 'fogueira') { n.x = PESC_TRONCO[0]; n.y = PESC_TRONCO[1]; n.ordem = undefined; } // levanta
+    n.viagem = pernas; n.perna = 0; n.ponto = 0; n.destino = alvo;
+    n.sprites = SPR_PESC_ANDA; n.pose = null; // andando, nem sentado nem com a vara
+  }
+  if (!n.viagem) { // chegou: pesca no deck, fica olhando a fogueira, ou está dormindo
+    if (n.local === 'deck') atualizarPescador(n, dt);
+    return;
+  }
+  const perna = n.viagem[n.perna];
+  if (!perna) { // fim da viagem
+    n.viagem = null; n.local = n.destino; n.andando = false; n.anim = 0;
+    if (n.local === 'deck') { n.sprites = n.sprPesca; n.dir = 'lado'; n.esquerda = false; pescadorFase(n, 'lancando'); }
+    else if (n.local === 'fogueira') { // senta no tronco, de frente para o fogo
+      n.x = PESC_SENTADO[0]; n.y = PESC_SENTADO[1]; n.ordem = PESC_SENTADO[2];
+      n.dir = 'cima'; n.pose = 'sentada';
+    }
+    return;
+  }
+  if (perna.troca || perna.aparece) { pescadorNaArea(n, perna.troca || perna.aparece); n.x = perna.em[0]; n.y = perna.em[1]; n.perna++; n.ponto = 0; return; }
+  if (perna.some) { pescadorNaArea(n, null); n.perna++; n.ponto = 0; return; }
+  const pt = perna.pts[n.ponto];
+  if (!pt) { n.perna++; n.ponto = 0; return; }
+  const dx = pt[0] - n.x, dy = pt[1] - n.y, d = Math.hypot(dx, dy);
+  if (d < 2) { n.x = pt[0]; n.y = pt[1]; n.ponto++; return; }
+  const passo = Math.min(d, PESC_VEL * dt);
+  n.x += dx / d * passo; n.y += dy / d * passo;
+  n.andando = true; n.anim += dt; viraPara(n, dx, dy);
+}
 // Irmão gêmeo do Bobinsky (gemeo.js): idêntico ao Bobinsky, faixa azul na cartola. Aparece antes dele.
 const GEMEO = window.GemeoTopDown, GEMEO_OX = GEMEO.OX || 12, GEMEO_OY = GEMEO.OY || 43;
 const quadroGemeo = (dir, passo, pose) => contorno(GEMEO.quadro(dir, passo, pose), GEMEO.CONTORNO || C.out);
 const SPR_GEMEO = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_GEMEO[d] = [0, 1, 2].map(f => quadroGemeo(d, f));
 const SPR_GEMEO_SENT = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_GEMEO_SENT[d] = quadroGemeo(d, 0, 'sentada');
 const SPR_GEMEO_MAOS = { cima: quadroGemeo('cima', 0, 'maos'), lado: quadroGemeo('lado', 0, 'maos') };
+// Gestos teatrais de frente (encontro na área dos jabutis): braços abertos e reverência
+const SPR_GEMEO_GESTO = { bracos: quadroGemeo('baixo', 0, 'bracos'), reverencia: quadroGemeo('baixo', 0, 'reverencia') };
+// Bobinsky VERDADEIRO: idêntico ao irmão, só a faixa da cartola é vermelha (o gêmeo usa azul)
+const quadroBobinsky = (dir, passo, pose) => contorno(GEMEO.quadro(dir, passo, pose, true), GEMEO.CONTORNO || C.out);
+const SPR_BOBINSKY = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_BOBINSKY[d] = [0, 1, 2].map(f => quadroBobinsky(d, f));
+// Viajante colecionadora (viajante.js): cabelo branco com trança, vestido cor de vinho, cajado no ombro e mochila.
+const VIAJANTE = window.ViajanteTopDown, VIAJANTE_OX = VIAJANTE.OX || 15, VIAJANTE_OY = VIAJANTE.OY || 47;
+const quadroViajante = (dir, passo) => contorno(VIAJANTE.quadro(dir, passo), VIAJANTE.CONTORNO || C.out);
+const SPR_VIAJANTE = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_VIAJANTE[d] = [0, 1, 2].map(f => quadroViajante(d, f));
+// Depois que ela põe a mochila no chão, os quadros dela saem sem a mochila
+const SPR_VIAJANTE_SEM = {}; for (const d of ['baixo', 'cima', 'lado']) SPR_VIAJANTE_SEM[d] = [0, 1, 2].map(f => contorno(VIAJANTE.quadro(d, f, true), VIAJANTE.CONTORNO || C.out));
+// A mochila de couro pousada no chão, vista de cima: aba, duas correias com fivela e os bolsos dos lados
+const COURO_M = { luz: rgb('#8a5e40'), base: rgb('#6a4632'), sombra: rgb('#4a2e20'), fundo: rgb('#33201a'), fivela: rgb('#b49ab4') };
+const mochilaChao = contorno(pintar(20, 15, (x, y) => {
+  if (x < 1 || x > 18 || y < 1 || y > 13) return null;
+  if (x <= 2 || x >= 17) return y > 10 ? COURO_M.fundo : COURO_M.sombra;            // bolsos dos lados
+  if (y <= 6) return y === 1 ? COURO_M.luz : y === 6 ? COURO_M.fundo : COURO_M.base; // aba fechada por cima
+  if (y >= 12) return COURO_M.fundo;
+  if (x === 6 || x === 13) return y === 8 ? COURO_M.fivela : COURO_M.sombra;        // correias e fivelas
+  return COURO_M.base;
+}), C.out);
 // Jabuti de cartola e gravata-borboleta (como no ingresso), visto de cima em 3/4. f: 0 e 1 alternam as patas.
 const J = { shell: [176, 112, 56], shellD: [120, 72, 36], shellL: [214, 150, 80], skin: '#e8b040', skinD: '#b8862a', hat: '#2a1418', band: '#b8323a', bow: '#e2602a', eye: '#1c1014', out: '#24121a' };
 function spriteJabuti(dir, f) {
@@ -703,6 +1140,106 @@ const bau = contorno(pintar(34, 24, (x, y) => { // baú com cantoneiras e fecho 
   if (y === 8) return WOODD;
   return dk([86, 54, 36], 1 - 0.15 * (y - 8) / 15);
 }), C.out);
+// ---- Objetos do depósito
+// Pano encardido jogado por cima de alguma coisa, com uma quina empurrando o tecido de um lado.
+// PLACEHOLDER: é o que ocupa as vagas dos experimentos desativados até eles terem sprite. Não é personagem.
+function panoCobertura(w, h, semente) {
+  const lado = semente % 2 ? 1 : -1, cx = (w - 1) / 2;
+  const pontaX = cx + 0.26 * cx * lado, pontaY = -1;            // de onde as dobras descem
+  const DOBRAS = [0.5, 1.05, 1.62, 2.2, 2.72];                  // ângulos das dobras, a partir da ponta
+  return contorno(pintar(w, h, (x, y) => {
+    const dx = (x - cx) / cx;
+    if (Math.abs(dx) > 1) return null;
+    const quina = Math.max(0, 1 - Math.abs((dx + 0.66 * lado) * 3.4)) * 0.17;  // a quina do que está embaixo
+    const alt = Math.min(0.97, Math.pow(Math.max(0, 1 - dx * dx), 0.4) * (0.78 + 0.18 * dx * lado) + quina);
+    if (alt <= 0.04) return null;
+    const topo = Math.round(h - 1 - (h - 1) * alt);
+    if (y < topo) return null;
+    let c = dx * lado < 0 ? [138, 132, 124] : [176, 170, 158];                 // um lado do pano fica na sombra
+    if (y <= topo + 1) c = [210, 204, 188];                                    // a luz bate em cima
+    const ang = Math.atan2(y - pontaY, x - pontaX);                            // linhas finas das dobras
+    for (let i = 0; i < DOBRAS.length; i++) if (Math.abs(ang - DOBRAS[i]) * (y - pontaY) < 0.9) {
+      c = (i + semente) % 2 ? [102, 96, 90] : [202, 196, 182]; break;
+    }
+    if (y >= h - 3) c = dk(c, 0.62);                                           // barra amontoada no chão
+    if (hash(x + semente, y) > 0.95) c = dk(c, 1.12);                           // pó
+    return dk(c, 1 - 0.1 * Math.abs(dx) - 0.1 * (y - topo) / h);
+  }), C.out);
+}
+// Estante de tábuas com as prateleiras quase vazias (o fundo escuro aparece entre elas)
+const estante = (() => {
+  const c = contorno(pintar(46, 60, (x, y) => {
+    if (y >= 56) return (x >= 3 && x <= 8) || (x >= 37 && x <= 42) ? WOODD : null; // pés
+    if (x <= 2 || x >= 43) return WOODD;
+    for (const sy of [2, 18, 34, 50]) if (y >= sy && y <= sy + 2) return y === sy ? dk(WOODL, 0.8) : WOODD;
+    return dk([34, 28, 26], 0.9 + 0.2 * hash(x, y));
+  }), C.out);
+  const g = c.getContext('2d'), R = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x + 1, y + 1, w, h); };
+  R(6, 9, 8, 9, C.out); R(7, 10, 6, 8, '#6e6a72');      // lata sem rótulo
+  R(31, 8, 7, 10, C.out); R(32, 9, 5, 9, '#2c4a6a');    // vidro escuro
+  R(8, 27, 15, 7, C.out); R(9, 28, 13, 6, C.woodL);     // tábuas empilhadas
+  R(26, 43, 13, 7, C.out); R(27, 44, 11, 6, '#8a8494'); // rolo de arame
+  return c;
+})();
+// ---- Objetos do deck de pesca
+// Touceira de juncos da beira d'água: talos finos abrindo em leque, alguns com a espiga marrom. Sem
+// contorno, senão cada talo de 1 px viraria um traço grosso.
+const junco = pintar(18, 26, (x, y) => {
+  for (let i = 0; i < 6; i++) {
+    const topo = 2 + ((i * 7) % 5) * 3, t = clamp01((y - topo) / (25 - topo));
+    const d = x - (9 + (i - 2.5) * 1.6 * (1 - t));
+    if (y >= topo - 3 && y < topo && Math.abs(d) <= 1) return [148, 120, 64];      // espiga
+    if (y < topo) continue;
+    if (d >= -1 && d <= 0) return i % 2 ? [118, 150, 72] : [86, 122, 58];
+    if (d > 0 && d <= 1) return [52, 84, 44];                                       // lado na sombra
+  }
+  return null;
+});
+const varaPesca = contorno(pintar(12, 44, (x, y) => { // vara encostada, com os passadores
+  const px = 2 + (1 - y / 43) * 7;
+  if (Math.abs(x - px) < 0.9) return y < 12 ? dk(WOODL, 1.08) : dk(WOOD, 1.05 - 0.2 * (y / 43));
+  if (y < 26 && y % 8 === 2 && Math.abs(x - px - 1.6) < 0.9) return METAL;          // passadores
+  return null;
+}), C.out);
+// Fogareiro de pedra empilhada, na margem do rio: em cima, a grelha sobre o fundo de brasas; na frente,
+// a boca do fogo em arco. As brasas, a grelha, as chamas baixas e a fumaça são desenhadas a cada quadro.
+const fogareiro = contorno(pintar(34, 18, (x, y) => {
+  const PF = [128, 122, 116], PFD = [92, 86, 82], PFL = [160, 154, 146];
+  if (y <= 1) return (x + y) % 5 === 0 ? PFD : PFL;                    // borda de cima, pegando luz
+  if (y <= 7) return (x <= 2 || x >= 31) ? dk(PF, 1.05) : [38, 30, 28]; // o fundo de cinza, por dentro
+  const bx = x - 16.5;                                                  // a boca do fogo, em arco
+  if (y >= 10 && Math.abs(bx) <= 4.5 - Math.max(0, 11 - y) * 1.2) return [26, 18, 16];
+  const fiada = Math.floor((y - 8) / 3);                                // pedras em fiadas desencontradas
+  if ((y - 8) % 3 === 2 || (x + fiada * 4) % 7 === 0) return PFD;
+  return dk(PF, 0.95 + 0.1 * hash(Math.floor((x + fiada * 4) / 7), fiada));
+}), C.out);
+// Mesa rústica de tábuas sobre dois cavaletes, ao lado do fogareiro, para comer o peixe: em cima, uma
+// tábua de servir e uma caneca (os peixes assados são desenhados por cima, conforme a hora)
+const mesaRio = (() => {
+  // Mesa quadrada para quatro: tampo 52x36 (quadrado visto de cima, encurtado pela perspectiva), saia e dois pés na frente.
+  const c = contorno(pintar(52, 46, (x, y) => {
+    if (y <= 35) return x % 13 === 12 ? dk(WOODL, 0.82) : y === 0 ? WOODL : y === 35 ? dk(WOODL, 0.86) : dk(WOODL, 0.94);
+    if (y <= 38) return WOODD;
+    if ((x >= 2 && x <= 5) || (x >= 46 && x <= 49)) return y === 45 ? WOODD : dk(WOOD, 0.9);
+    return null;
+  }), C.out);
+  return c;
+})();
+const lenha = contorno(pintar(16, 10, (x, y) => { // lenha empilhada ao lado: as pontas dos toros
+  for (const [cx, cy] of [[3.5, 6.5], [8, 6.5], [12.5, 6.5], [5.8, 2.8], [10.2, 2.8]]) {
+    const d = Math.hypot(x - cx, (y - cy) * 1.1);
+    if (d <= 2.6) return d > 1.9 ? WOODD : d < 0.8 ? dk(WOODL, 0.85) : WOODL;
+  }
+  return null;
+}), C.out);
+const balde = contorno(pintar(14, 17, (x, y) => { // balde de água com arcos de metal e alça
+  if (y <= 3) { const d = Math.hypot(x - 6.5, (y - 4) * 0.85); return (d > 5 && d < 6.2) ? METAL : null; }
+  const half = 6 - (y - 4) / 13 * 1.8;
+  if (Math.abs(x - 6.5) > half) return null;
+  if (y === 4) return dk([154, 150, 160], 1.05);
+  if (y === 8 || y === 14) return METAL;
+  return dk(WOOD, 1.08 - 0.4 * Math.abs(x - 6.5) / half);
+}), C.out);
 // Trecho de cerca baixa na horizontal (postes e travessas), como objeto: a jogadora passa atrás ou na frente
 const cercaH = w => contorno(mk(w, 14, g => {
   g.fillStyle = C.woodD; g.fillRect(0, 5, w, 5); g.fillStyle = C.wood; g.fillRect(0, 6, w, 2);
@@ -839,7 +1376,9 @@ function novaArea(id, nome, limites) {
 // dy = quanto os pés sobem em relação à base; larg = meia-largura em que dá para sentar (bancos compridos);
 // a jogadora precisa estar até 12 px em volta do objeto.
 function uso(a, pose, dir, esquerda, cx, base, dy, hw, larg) {
-  // sentada, o quadril dela fica só 3 px acima dos pés (pernas curtinhas): o ponto sobe 3 px para ela ficar no assento
+  // sentada, o quadril dela fica só 3 px acima dos pés (pernas curtinhas): o ponto sobe 3 px para ela ficar no assento.
+  // Ela sempre vem NA FRENTE do móvel: sentada de costas é a calça apoiada em cima da madeira que mostra
+  // que ela está sentada (as pernas se projetam para a frente e nem são desenhadas — ver lalai.js).
   a.usaveis.push({ pose, dir, esquerda, cx, larg: larg || 0, fy: base - dy - (pose === 'sentada' ? 3 : 0), ordem: base + 0.5, zona: [cx - hw - 12, base - 22, cx + hw + 12, base + 14] });
 }
 // Coisa usável que dispara uma ação (pular o aro, acender o pavio...) em vez de sentar
@@ -850,6 +1389,7 @@ function usoAcao(a, cx, base, hw, acao) {
 // então o pulo atravessa de baixo para cima ou de cima para baixo). Só pula se o outro lado estiver livre.
 function usoAro(a, ax, base) {
   usoAcao(a, ax, base, 6, () => {
+    distrair('aro', ax, base, 3, 0.3);   // distração curta: ela olha o pulo e volta
     const lados = jog.y >= base ? [base + 10, base - 14] : [base - 14, base + 10];
     const para = [ax, lados[1]];
     if (!livreEm(para[0], para[1])) return false;
@@ -983,6 +1523,10 @@ function criarPraca() {
     ctx.fillStyle = C.out; ctx.fillRect(321, 92, 12, 6);
     ctx.fillStyle = C.gold; ctx.fillRect(322, 93 + (onda > 0 ? 1 : 0), 10, 3 - (onda < 0 ? 1 : 0)); ctx.fillRect(322, 92, 2, 6);
   };
+  // Viajante colecionadora: lugar PROVISÓRIO (na grama, perto da placa dos Jabutis), parada e olhando a Lalai
+  // quando ela chega perto. O lugar e a rotina dela entram junto com o projeto da missão dos jabutis.
+  a.npcs.push({ tipo: 'viajante', x: 172, y: 200, sprites: SPR_VIAJANTE, olhaJogadora: true, dir: 'baixo', esquerda: false,
+    andando: false, anim: 0, ox: VIAJANTE_OX, oy: VIAJANTE_OY, rx: 8, hw: 7 });
   return a;
 }
 
@@ -1117,6 +1661,8 @@ function jogarPedra() {
 }
 // Imagem atual da jogadora em pé (andando, parada ou com o braço esticado logo depois de jogar uma pedra)
 function spriteJogadoraAgora() {
+  if (jog.carrega) return SPR_CARREGA[jog.dir][jog.andando ? PASSOS[Math.floor(jog.anim * 8) % 4] : 0];
+  if (jog.aponta && SPR_MAOS[jog.dir]) return SPR_MAOS[jog.dir]; // apontando (braço esticado)
   if (relogio - (jog.arremesso || -9) < 0.3 && jog.dir === 'lado') return SPR_MAOS.lado;
   return SPR[jog.dir][jog.andando ? PASSOS[Math.floor(jog.anim * 8) % 4] : 0];
 }
@@ -1267,6 +1813,8 @@ function jabutiLivre(n, x, y) {
 // Com chuva ou neve, cada jabuti vai para a frente de uma das casinhas e se encolhe no casco até o tempo abrir
 const ABRIGOS = [[306, 198], [330, 198], [386, 198], [410, 198], [358, 204]];
 function atualizarJabuti(n, dt) {
+  if (n.voltando) return;                 // voltando para o cercado: anda reto, sem se encolher (rotinaJabutisVoltando)
+  if (n.parado) { n.andando = false; n.escondido = 0; return; } // posto no chão durante a missão: espera ali
   if (precip() > 0.4) {
     const [ax, ay] = ABRIGOS[n.abrigo % ABRIGOS.length], dx = ax - n.x, dy = ay - n.y, d = Math.hypot(dx, dy);
     n.andando = false;
@@ -1303,9 +1851,13 @@ function atualizarJabuti(n, dt) {
 // ---------------------------------------------------------------- comportamento do Gêmeo
 // Pontos de interesse na área das tendas onde ele pode ir e o que faz lá
 const GEMEO_PONTOS = [
-  { x: 268, y: 258, acao: 'sentar', dir: 'lado', esq: false, durMin: 4, durMax: 8 },   // toco esquerdo (olha a fogueira)
-  { x: 392, y: 258, acao: 'sentar', dir: 'lado', esq: true, durMin: 4, durMax: 8 },     // toco direito
-  { x: 330, y: 292, acao: 'sentar', dir: 'cima', esq: false, durMin: 5, durMax: 10 },   // tronco (olha a fogueira)
+  // Nos pontos de sentar, x/y é o próprio assento. `movel` é a colisão da peça, que ele atravessa
+  // enquanto vai sentar e enquanto sai dali — sem isso, o andar por eixos nunca dá a volta no toco e ele
+  // fica contornando a peça para sempre, parado ao lado dela. `ordem` é a ordem de desenho sentado: de
+  // costas no tronco ela fica atrás da madeira, para o tronco cobrir as pernas.
+  { x: 280, y: 250, acao: 'sentar', dir: 'lado', esq: false, movel: [273, 250, 287, 256], ordem: 256.5, durMin: 4, durMax: 8 }, // toco esquerdo
+  { x: 380, y: 250, acao: 'sentar', dir: 'lado', esq: true, movel: [373, 250, 387, 256], ordem: 256.5, durMin: 4, durMax: 8 },  // toco direito
+  { x: 330, y: 282, acao: 'sentar', dir: 'cima', esq: false, movel: [310, 279, 350, 286], ordem: 286.5, durMin: 5, durMax: 10 }, // tronco
   { x: 296, y: 258, acao: 'maos', dir: 'lado', esq: false, durMin: 3, durMax: 6 },      // esquentar maos lado esq
   { x: 364, y: 258, acao: 'maos', dir: 'lado', esq: true, durMin: 3, durMax: 6 },       // esquentar maos lado dir
   { x: 200, y: 230, acao: 'parar', dir: 'baixo', esq: false, durMin: 2, durMax: 5 },    // passear perto da iurta
@@ -1315,24 +1867,44 @@ const GEMEO_PONTOS = [
   { x: 330, y: 200, acao: 'parar', dir: 'cima', esq: false, durMin: 2, durMax: 4 },     // olhando as tendas
 ];
 function gemeoLivre(n, x, y) {
-  const [lx0, ly0, lx1, ly1] = AREAS.tendas.limites;
+  const A = AREAS[n.area || 'tendas'];
+  const [lx0, ly0, lx1, ly1] = A.limites;
+  if (A.nivel && A.nivel(x, y) !== 0) return false;   // no picadeiro ele fica no chão, fora das arquibancadas
   if (x < lx0 + 10 || x > lx1 - 10 || y < ly0 + 10 || y > ly1 - 10) return false;
   const hw = 6, b0 = x - hw, b1 = y - 5, b2 = x + hw, b3 = y;
   const cruza = (c0, c1, c2, c3) => b0 < c2 && b2 > c0 && b1 < c3 && b3 > c1;
-  for (const c of AREAS.tendas.colisoes) if (cruza(c[0], c[1], c[2], c[3])) return false;
-  for (const o of AREAS.tendas.npcs) if (o !== n && cruza(o.x - (o.hw || 6), o.y - 5, o.x + (o.hw || 6), o.y)) return false;
-  if (cruza(jog.x - 5, jog.y - 4, jog.x + 5, jog.y)) return false;
+  // n.livres: móveis que ele pode atravessar agora (o assento de onde sai e o assento aonde vai)
+  const livres = n.livres;
+  for (const c of A.colisoes) {
+    if (livres.length && livres.some(m => c[0] === m[0] && c[1] === m[1] && c[2] === m[2] && c[3] === m[3])) continue;
+    if (cruza(c[0], c[1], c[2], c[3])) return false;
+  }
+  for (const o of A.npcs) if (o !== n && cruza(o.x - (o.hw || 6), o.y - 5, o.x + (o.hw || 6), o.y)) return false;
+  if (A === area && cruza(jog.x - 5, jog.y - 4, jog.x + 5, jog.y)) return false;
   return true;
 }
 function atualizarGemeo(n, dt) {
   n.anim += dt;
+  // Larga a licença de atravessar um móvel assim que sai de cima dele (a do destino atual continua valendo)
+  if (n.livres.length) {
+    const indo = n.alvo && n.alvo.movel;
+    n.livres = n.livres.filter(m => m === indo || (n.x - 6 < m[2] && n.x + 6 > m[0] && n.y - 5 < m[3] && n.y > m[1]));
+  }
   if (n.estado === 'parado' || n.estado === 'sentado' || n.estado === 'maos') {
     n.espera -= dt;
     if (n.espera <= 0) {
-      // Escolhe um novo ponto de interesse (diferente do atual)
-      let p;
-      do { p = GEMEO_PONTOS[Math.floor(Math.random() * GEMEO_PONTOS.length)]; }
-      while (n.alvo && p.x === n.alvo.x && p.y === n.alvo.y && GEMEO_PONTOS.length > 1);
+      // Escolhe um novo ponto de interesse: diferente do atual e sem ninguém já ocupando (o pescador
+      // senta no tronco ao entardecer, então o Gêmeo procura outro lugar nessas horas)
+      let p, tentativas = 0;
+      const pontos = n.pontos || GEMEO_PONTOS, gente = AREAS[n.area || 'tendas'].npcs;
+      do { p = pontos[Math.floor(Math.random() * pontos.length)]; tentativas++; }
+      while (tentativas < 10 && ((n.alvo && p.x === n.alvo.x && p.y === n.alvo.y)
+        || gente.some(o => o !== n && Math.hypot(o.x - p.x, o.y - p.y) < 16)));
+      n.ordem = undefined;                                        // levanta: volta a ser desenhado pelos pés
+      n.livres = [];
+      if (n.alvo && n.alvo.movel) n.livres.push(n.alvo.movel);     // sai de cima do assento atual
+      if (p.movel) n.livres.push(p.movel);                         // e pode entrar no próximo
+      n.contorna = 0;                                              // lado de contornar obstáculo: sorteia de novo
       n.alvo = p;
       n.estado = 'andando';
       n.pose = null;
@@ -1348,22 +1920,180 @@ function atualizarGemeo(n, dt) {
     n.andando = false;
     n.dir = n.alvo.dir; n.esquerda = n.alvo.esq;
     n.espera = n.alvo.durMin + Math.random() * (n.alvo.durMax - n.alvo.durMin);
-    if (n.alvo.acao === 'sentar') { n.estado = 'sentado'; n.pose = 'sentada'; }
+    if (n.alvo.acao === 'sentar') { n.estado = 'sentado'; n.pose = 'sentada'; n.ordem = n.alvo.ordem; }
     else if (n.alvo.acao === 'maos') { n.estado = 'maos'; n.pose = 'maos'; }
     else { n.estado = 'parado'; n.pose = null; }
     return;
   }
   const passo = Math.min(d, n.vel * dt);
-  const nx = n.x + dx / d * passo, ny = n.y + dy / d * passo;
-  let moveu = false;
-  if (gemeoLivre(n, nx, ny)) { n.x = nx; n.y = ny; moveu = true; }
-  else if (gemeoLivre(n, nx, n.y)) { n.x = nx; moveu = true; }
-  else if (gemeoLivre(n, n.x, ny)) { n.y = ny; moveu = true; }
-  if (!moveu) {
+  const nx = n.x + dx / d * passo, ny = n.y + dy / d * passo, x0 = n.x, y0 = n.y;
+  if (gemeoLivre(n, nx, ny)) { n.x = nx; n.y = ny; }
+  else if (Math.abs(nx - n.x) > 0.01 && gemeoLivre(n, nx, n.y)) n.x = nx;
+  else if (Math.abs(ny - n.y) > 0.01 && gemeoLivre(n, n.x, ny)) n.y = ny;
+  else {
+    // De frente para um obstáculo (ex.: a fogueira entre ele e o tronco): deslizar no eixo livre não
+    // adianta, porque o caminho é reto. Ele dá a volta pela lateral, sempre para o mesmo lado até passar.
+    const lado = n.contorna || (n.contorna = Math.random() < 0.5 ? 1 : -1);
+    const sx = -dy / d * lado * passo, sy = dx / d * lado * passo;
+    if (gemeoLivre(n, n.x + sx, n.y + sy)) { n.x += sx; n.y += sy; }
+    else n.contorna = -lado; // aquele lado também está fechado: tenta o outro
+  }
+  // Só conta como "andou" se saiu do lugar de verdade — antes, deslizar num eixo sem distância contava
+  // como movimento, o detector de travamento nunca disparava e ele ficava andando parado para sempre.
+  if (Math.abs(n.x - x0) + Math.abs(n.y - y0) < 0.01) {
     n.preso = (n.preso || 0) + dt;
     if (n.preso > 1.5) { n.estado = 'parado'; n.espera = 0.5; n.andando = false; n.pose = null; n.preso = 0; return; }
   } else n.preso = 0;
   n.andando = true; viraPara(n, dx, dy);
+}
+
+// ---- Rotina do dia do Gêmeo (decisão do usuário, 2026-12-02): de manhã ele cuida dos jabutis, à tarde anda pelo
+// mapa, no fim da tarde (18h) fica no picadeiro e das 21h às 7h dorme (pedido do usuário, 2026-12-03): entra na
+// tenda listrada azul das tendas e some porta adentro, como o pescador na de remendos; de manhã sai pela mesma
+// cortina. (A tenda listrada foi confirmada pelo usuário em 2026-12-03.) Como o pescador, ele
+// atravessa as áreas andando de verdade, sempre passando pela praça, e a rotina roda mesmo com a Lalai longe.
+const GEMEO_HORA = h => (h >= 7 && h < 12) ? 'jabutis' : (h >= 12 && h < 18) ? 'passeio' : (h >= 18 && h < 21) ? 'picadeiro' : 'dormir';
+const GEMEO_PORTA = [90, 178];                                   // cortina da tenda listrada azul (tendas)
+const GEMEO_ATE_PORTA = [[70, 214], [90, 196], GEMEO_PORTA];
+const PONTOS_GEMEO = {
+  tendas: GEMEO_PONTOS,
+  // cuidando dos jabutis, dentro do cercado: cocho, casinhas, beira do laguinho
+  jabutis: [
+    { x: 420, y: 276, acao: 'parar', dir: 'baixo', esq: false, durMin: 3, durMax: 6 },  // no cocho
+    { x: 318, y: 196, acao: 'parar', dir: 'cima', esq: false, durMin: 2, durMax: 5 },   // casinha da esquerda
+    { x: 398, y: 196, acao: 'parar', dir: 'cima', esq: false, durMin: 2, durMax: 5 },   // casinha da direita
+    { x: 230, y: 274, acao: 'parar', dir: 'cima', esq: false, durMin: 3, durMax: 6 },   // beira do laguinho
+    { x: 300, y: 240, acao: 'parar', dir: 'lado', esq: true, durMin: 2, durMax: 5 },    // olhando o laguinho
+    { x: 360, y: 300, acao: 'parar', dir: 'baixo', esq: false, durMin: 2, durMax: 4 },
+    { x: 200, y: 186, acao: 'parar', dir: 'baixo', esq: false, durMin: 2, durMax: 4 }
+  ],
+  praca: [
+    { x: 200, y: 236, acao: 'parar', dir: 'baixo', esq: false, durMin: 2, durMax: 5 },
+    { x: 440, y: 236, acao: 'parar', dir: 'baixo', esq: false, durMin: 2, durMax: 5 },
+    { x: 280, y: 252, acao: 'parar', dir: 'lado', esq: false, durMin: 2, durMax: 4 },
+    { x: 360, y: 252, acao: 'parar', dir: 'lado', esq: true, durMin: 2, durMax: 4 },
+    { x: 262, y: 130, acao: 'parar', dir: 'cima', esq: false, durMin: 2, durMax: 4 },   // olhando a lona grande
+    { x: 380, y: 130, acao: 'parar', dir: 'cima', esq: false, durMin: 2, durMax: 4 }
+  ],
+  // no picadeiro, no chão do picadeiro e de frente para a plateia (mestre de picadeiro)
+  picadeiro: [
+    { x: 320, y: 226, acao: 'parar', dir: 'baixo', esq: false, durMin: 4, durMax: 8 },
+    { x: 250, y: 262, acao: 'parar', dir: 'baixo', esq: false, durMin: 2, durMax: 5 },
+    { x: 392, y: 262, acao: 'parar', dir: 'baixo', esq: false, durMin: 2, durMax: 5 },
+    { x: 320, y: 268, acao: 'parar', dir: 'baixo', esq: false, durMin: 3, durMax: 6 },
+    { x: 200, y: 220, acao: 'parar', dir: 'lado', esq: false, durMin: 2, durMax: 4 },
+    { x: 440, y: 236, acao: 'parar', dir: 'lado', esq: true, durMin: 2, durMax: 4 }
+  ]
+};
+PONTOS_GEMEO.jabutisPasseio = PONTOS_GEMEO.jabutis.concat([{ x: 540, y: 222, acao: 'parar', dir: 'lado', esq: true, durMin: 2, durMax: 4 }]);
+// Caminhos até a saída de cada área (todo trecho sobre chão livre) e onde ele aparece na área seguinte
+const GEMEO_CAMINHO = {
+  // (o último ponto de cada caminho fica dentro da margem de 10 px que ele respeita nas bordas da área)
+  'jabutis>praca': [[460, 222], [500, 222], [620, 222]],          // sai do cercado pela abertura do lado leste
+  'praca>jabutis': [[200, 236], [60, 222], [20, 222]],
+  'praca>tendas': [[440, 236], [600, 222], [620, 222]],
+  'tendas>praca': [[200, 230], [120, 222], [20, 222]],
+  'praca>picadeiro': [[296, 236], [296, 130], [320, 108]],         // pelo lado do mastro, sem passar por ele
+  'picadeiro>praca': [[320, 300], [320, 344]]
+};
+const GEMEO_CHEGA = {
+  'praca>jabutis': [606, 222], 'jabutis>praca': [40, 222], 'praca>tendas': [30, 222], 'tendas>praca': [600, 222],
+  'praca>picadeiro': [320, 338], 'picadeiro>praca': [320, 112]
+};
+const GEMEO_PASSEIO = ['praca', 'tendas', 'jabutis', 'picadeiro'];
+function gemeoRota(de, para) {
+  if (de === null) { // acordando: sai pela cortina da tenda e segue das tendas
+    const sai = [{ aparece: 'tendas', em: GEMEO_PORTA }, { pts: [[90, 196], [70, 214]] }];
+    return para === 'tendas' ? sai : sai.concat(gemeoRota('tendas', para));
+  }
+  const saltos = de === para ? [] : (de === 'praca' || para === 'praca') ? [[de, para]] : [[de, 'praca'], ['praca', para]];
+  const pernas = [];
+  for (const [a, b] of saltos) pernas.push({ pts: GEMEO_CAMINHO[a + '>' + b] }, { troca: b, em: GEMEO_CHEGA[a + '>' + b] });
+  if (para === 'jabutis') pernas.push({ pts: [[500, 222], [456, 222]] }); // entra no cercado pela abertura do lado leste
+  return pernas;
+}
+function gemeoPontosDe(atividade, areaId) {
+  if (atividade === 'passeio') return areaId === 'jabutis' ? PONTOS_GEMEO.jabutisPasseio : PONTOS_GEMEO[areaId];
+  return PONTOS_GEMEO[areaId];
+}
+function gemeoComeca(n, atividade) { // já está na área certa: começa a atividade dali
+  n.atividade = atividade;
+  if (atividade === 'dormir') { n.pontos = null; n.estado = 'dormindo'; n.andando = false; n.pose = null; n.alvo = null; return; }
+  n.pontos = gemeoPontosDe(atividade, n.area);
+  n.estado = 'parado'; n.espera = 0.5; n.alvo = null; n.livres = []; n.andando = false; n.pose = null; n.ordem = undefined;
+  n.passeioT = 35 + Math.random() * 30; // no passeio, troca de área a cada 35–65 s (1,5 a 2,5 h do relógio do circo)
+}
+function gemeoParte(n, areaId, atividade) {
+  const dormir = atividade === 'dormir';
+  if (dormir && n.area === null) { gemeoComeca(n, atividade); return; }
+  if (!dormir && areaId === n.area) { gemeoComeca(n, atividade); return; }
+  if (n.estado === 'sentado' && n.alvo) { n.livres = n.alvo.movel ? [n.alvo.movel] : []; } // levanta do assento
+  n.ordem = undefined; n.pose = null; n.estado = 'viajando'; n.alvo = null; n.preso = 0;
+  n.rota = dormir ? (n.area === 'tendas' ? [] : gemeoRota(n.area, 'tendas')).concat([{ pts: GEMEO_ATE_PORTA }, { some: true }])
+                  : gemeoRota(n.area, areaId);
+  n.perna = 0; n.ponto = 0; n.destino = atividade;
+}
+// Anda até um ponto desviando dos obstáculos (como no atualizarGemeo); se empacar, passa para o ponto
+function gemeoAnda(n, pt, dt) {
+  const dx = pt[0] - n.x, dy = pt[1] - n.y, d = Math.hypot(dx, dy);
+  if (d < 2) return true;
+  const passo = Math.min(d, n.vel * dt), nx = n.x + dx / d * passo, ny = n.y + dy / d * passo, x0 = n.x, y0 = n.y;
+  if (gemeoLivre(n, nx, ny)) { n.x = nx; n.y = ny; }
+  else if (Math.abs(nx - n.x) > 0.01 && gemeoLivre(n, nx, n.y)) n.x = nx;
+  else if (Math.abs(ny - n.y) > 0.01 && gemeoLivre(n, n.x, ny)) n.y = ny;
+  else {
+    const lado = n.contorna || (n.contorna = Math.random() < 0.5 ? 1 : -1);
+    const sx = -dy / d * lado * passo, sy = dx / d * lado * passo;
+    if (gemeoLivre(n, n.x + sx, n.y + sy)) { n.x += sx; n.y += sy; } else n.contorna = -lado;
+  }
+  if (Math.abs(n.x - x0) + Math.abs(n.y - y0) < 0.01) {
+    n.preso = (n.preso || 0) + dt;
+    if (n.preso > 2) { n.x = pt[0]; n.y = pt[1]; n.preso = 0; return true; } // empacou (ex.: alguém parado no caminho)
+  } else n.preso = 0;
+  // Desviando sem chegar mais perto (ex.: vai e volta de lado numa quina): depois de 2,5 s passa para o ponto
+  const nd = Math.hypot(pt[0] - n.x, pt[1] - n.y);
+  if (n.ptAtual !== pt) { n.ptAtual = pt; n.dMin = nd; n.semAvanco = 0; }
+  else if (nd < n.dMin - 0.5) { n.dMin = nd; n.semAvanco = 0; }
+  else if ((n.semAvanco = (n.semAvanco || 0) + dt) > 2.5) { n.x = pt[0]; n.y = pt[1]; n.semAvanco = 0; return true; }
+  n.andando = true; n.anim += dt; viraPara(n, dx, dy);
+  return false;
+}
+function rotinaGemeo(n, dt) {
+  if (!n) return;
+  if (n.conversa) { n.andando = false; n.anim = 0; return; } // conversando com a Lalai: fica parado
+  const quer = GEMEO_HORA(tempo.hora);
+  if (!n.rota) {
+    if (quer !== n.atividade) {
+      const destino = quer === 'passeio' ? GEMEO_PASSEIO[Math.floor(Math.random() * GEMEO_PASSEIO.length)] : quer === 'dormir' ? 'tendas' : quer;
+      gemeoParte(n, destino, quer);
+    } else if (quer === 'passeio') {
+      n.passeioT -= dt;
+      if (n.passeioT <= 0 && n.estado !== 'andando') {
+        const outras = GEMEO_PASSEIO.filter(id => id !== n.area);
+        gemeoParte(n, outras[Math.floor(Math.random() * outras.length)], 'passeio');
+      }
+    }
+  }
+  if (n.rota) {
+    const perna = n.rota[n.perna];
+    if (!perna) { n.rota = null; gemeoComeca(n, n.destino); return; }
+    if (perna.troca || perna.aparece) { const id = perna.troca || perna.aparece; pescadorNaArea(n, id); n.area = id; n.x = perna.em[0]; n.y = perna.em[1]; n.perna++; n.ponto = 0; n.livres = []; return; }
+    if (perna.some) { pescadorNaArea(n, null); n.area = null; n.andando = false; n.perna++; n.ponto = 0; return; } // entrou na tenda
+    const pt = perna.pts[n.ponto];
+    if (!pt) { n.perna++; n.ponto = 0; return; }
+    if (gemeoAnda(n, pt, dt)) n.ponto++;
+    return;
+  }
+  if (n.atividade === 'dormir') return; // dormindo dentro da tenda
+  atualizarGemeo(n, dt);
+}
+function gemeoColoca(n, atividade, areaPasseio) { // põe o Gêmeo direto no lugar da atividade (início do jogo e testes)
+  if (atividade === 'dormir') { pescadorNaArea(n, null); n.area = null; n.rota = null; gemeoComeca(n, 'dormir'); return; }
+  const areaId = atividade === 'passeio' ? (areaPasseio || 'praca') : atividade;
+  pescadorNaArea(n, areaId); n.area = areaId; n.rota = null;
+  const p = gemeoPontosDe(atividade, areaId)[0];
+  n.x = p.x; n.y = p.y; n.dir = p.dir; n.esquerda = p.esq;
+  gemeoComeca(n, atividade);
 }
 
 // ---------------------------------------------------------------- TENDAS (a leste da praça)
@@ -1371,7 +2101,8 @@ function atualizarGemeo(n, dt) {
 // fogueira, troncos, mesa comprida e varal. Moradores entram depois, com visual e falas definidos.
 function criarTendas() {
   const a = novaArea('tendas', 'Tendas', [8, 100, 632, 340]);
-  const CAM = [[0, 222, 250, 222], [170, 222, 90, 172], [270, 214, 250, 166], [390, 214, 410, 172], [440, 236, 560, 172]];
+  // O último caminho sobe da roda da fogueira até o portão do norte, que leva ao rio
+  const CAM = [[0, 222, 250, 222], [170, 222, 90, 172], [270, 214, 250, 166], [390, 214, 410, 172], [440, 236, 560, 172], [332, 100, 330, 212]];
   a.chao = pintar(W, H, (x, y) => {
     const n = hash(x >> 1, y >> 1), v = 0.92 + 0.16 * n;
     if (y < 48) { const b = Math.sin(x * 0.09) * Math.sin(y * 0.16 + x * 0.021); return copaDia(x, y, b, n); }
@@ -1382,7 +2113,7 @@ function criarTendas() {
   });
   {
     const g = a.chao.getContext('2d');
-    desenharPalicada(g, 0, 640);
+    desenharPalicada(g, 0, 312); desenharPalicada(g, 352, 640); // o vão do portão que leva ao rio
     g.fillStyle = 'rgba(20,8,10,0.45)';
     for (const [x, y, rx] of [[90, 170, 50], [250, 162, 56], [410, 170, 50], [560, 170, 50], [520, 331, 52], [250, 319, 34]]) { g.beginPath(); g.ellipse(x, y, rx, 6, 0, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = 'rgba(20,8,10,0.35)'; g.beginPath(); g.ellipse(330, 246, 26, 9, 0, 0, Math.PI * 2); g.fill(); // chão chamuscado
@@ -1407,7 +2138,7 @@ function criarTendas() {
   poe(a, mesa, 250, 318, [218, 306, 282, 318]);
   poe(a, banquinho, 208, 322, [203, 318, 213, 322]); poe(a, banquinho, 292, 322, [287, 318, 297, 322]);
   // Sentar em volta da fogueira (virada para o fogo) e à mesa (virada para a mesa)
-  uso(a, 'sentada', 'cima', false, 330, 286, 3, 20, 12);
+  uso(a, 'sentada', 'cima', false, 330, 286, 1, 20, 12);
   uso(a, 'sentada', 'lado', false, 280, 256, 3, 7); uso(a, 'sentada', 'lado', true, 380, 256, 3, 7);
   uso(a, 'sentada', 'lado', false, 208, 322, 3, 5); uso(a, 'sentada', 'lado', true, 292, 322, 3, 5);
   // Esquentar as mãos na fogueira, de perfil dos dois lados (pela frente ela taparia o fogo; ali é o tronco)
@@ -1429,11 +2160,16 @@ function criarTendas() {
     { x: 271, y: 294, r: 14, a: 0.32 }  // vela na mesa
   );
   // Irmão gêmeo do Bobinsky: vive na área das tendas, passeia, senta, esquenta as mãos
-  a.npcs.push({ tipo: 'gemeo', x: 360, y: 230, sprites: SPR_GEMEO, sprSent: SPR_GEMEO_SENT, sprMaos: SPR_GEMEO_MAOS,
+  a.npcs.push({ tipo: 'gemeo', x: 360, y: 230, sprites: SPR_GEMEO, sprSent: SPR_GEMEO_SENT, sprMaos: SPR_GEMEO_MAOS, sprGesto: SPR_GEMEO_GESTO,
+    area: 'tendas', atividade: 'tendas', pontos: GEMEO_PONTOS, gesto: null, conversa: false,
     olhaJogadora: false, dir: 'baixo', esquerda: false, andando: false, anim: 0,
     ox: GEMEO_OX + 1, oy: GEMEO_OY + 1, rx: 8, vel: 36,
-    estado: 'parado', espera: 1 + Math.random() * 2, alvo: null, pose: null });
-  a.saidas = [{ nome: 'Praça central', zona: [-60, 188, 10, 252], destino: 'praca', chegada: [596, 222, 'lado', true] }];
+    estado: 'parado', espera: 1 + Math.random() * 2, alvo: null, pose: null, livres: [] });
+  poe(a, poste, 308, 114, [305, 111, 311, 114]); poe(a, poste, 356, 114, [353, 111, 359, 114]); // batentes do portão
+  a.saidas = [
+    { nome: 'Praça central', zona: [-60, 188, 10, 252], destino: 'praca', chegada: [596, 222, 'lado', true] },
+    { nome: 'Deck de pesca', zona: [312, 0, 352, 102], destino: 'deck', chegada: [332, 330, 'cima'] }
+  ];
   a.alto = mk(W, H, g => {
     corda(g, a, 96, 86, 244, 86, 16); corda(g, a, 256, 86, 404, 86, 16); corda(g, a, 416, 86, 554, 86, 16);
     varal(g, 64, 254, 156, 254);
@@ -1458,6 +2194,22 @@ function criarTendas() {
 // Picadeiro redondo com estrela no centro, arquibancadas vazias com lampadinhas, mastros, trapézio balançando
 // e holofotes. A cortina dos artistas, no fundo, leva aos bastidores (área ainda não construída).
 const PIC = { cx: 320, cy: 220, rx: 150, ry: 62 }; // picadeiro
+// Pórtico do trapézio de treino da Trapezista: dois postes com pezinho e uma trave em cima. A barra e as cordas
+// são desenhadas a cada quadro (balançam); o colchonete fica pintado no chão. É alto porque a trapezista fica
+// pendurada de cabeça para baixo: a barra fica acima da altura de um adulto (uns 50 px do chão).
+// Degrau de madeira para alcançar a barra do treino (tampo claro de 4 linhas, frente de 8 = altura do degrau)
+const degrauTreino = contorno(pintar(16, 12, (x, y) => {
+  if (y <= 3) return y === 0 ? WOODL : dk(WOODL, 0.92);
+  if (x === 0 || x === 15 || y === 11) return WOODD;
+  return y === 4 ? WOODD : WOOD;
+}), C.out);
+const porticoTreino = contorno(pintar(52, 76, (x, y) => {
+  if (y <= 3) return y === 0 ? WOODL : y === 3 ? WOODD : WOOD;                        // trave
+  const poste = x >= 2 && x <= 4 ? x - 2 : x >= 47 && x <= 49 ? x - 47 : -1;
+  if (poste >= 0) return poste === 0 ? WOODL : poste === 2 ? WOODD : WOOD;
+  if (y >= 73 && (x <= 6 || x >= 45)) return y === 73 ? WOODL : WOODD;                // pezinhos
+  return null;
+}), C.out);
 function criarPicadeiro() {
   const a = novaArea('picadeiro', 'Picadeiro', [8, 100, 632, 356]);
   const corredorN = (x, y) => x >= 292 && x <= 348 && y < 140;
@@ -1532,7 +2284,8 @@ function criarPicadeiro() {
   usoAro(a, 448, 200);
   // Canhão: o A acende o pavio, que solta faíscas e vai queimando até o cano; no fim sai uma fumacinha da boca
   let pavio = -99; const PAVIO = 1.8, FUMACA = 1.4;
-  usoAcao(a, 488, 286, 17, () => { if (relogio - pavio < PAVIO + FUMACA) return false; pavio = relogio; return true; });
+  // Acender o canhão é a distração LONGA: a Viajante vira para o estouro e fica olhando a fumaça
+  usoAcao(a, 488, 286, 17, () => { if (relogio - pavio < PAVIO + FUMACA) return false; pavio = relogio; distrair('canhao', 488, 278, 14, PAVIO); return true; });
   const fogoPavio = d => [504 - Math.round(d / PAVIO * 4), 270 + Math.round(d / PAVIO * 2)];
   a.efeitos = t => {
     const d = t - pavio; if (d < 0 || d > PAVIO + FUMACA) return;
@@ -1577,6 +2330,9 @@ function criarPicadeiro() {
     // Corda bamba entre os dois mastros, com uma plataforma de madeira em cada um
     g.fillStyle = '#d8ccb0'; for (let x = 229; x <= 411; x++) g.fillRect(x, 57 + Math.round(2 * Math.sin(Math.PI * (x - 229) / 182)), 1, 1);
     for (const mx of [220, 420]) { g.fillStyle = C.out; g.fillRect(mx - 9, 54, 19, 6); g.fillStyle = C.woodL; g.fillRect(mx - 8, 55, 17, 1); g.fillStyle = C.wood; g.fillRect(mx - 8, 56, 17, 3); }
+    // Escada de corda da plataforma da esquerda até o chão, por onde a Trapezista sobe para o trapézio alto
+    for (const lx of [225, 231]) { g.fillStyle = C.out; g.fillRect(lx - 1, 60, 3, 76); g.fillStyle = '#d8ccb0'; g.fillRect(lx, 60, 1, 76); }
+    for (let y = 64; y <= 132; y += 5) { g.fillStyle = C.out; g.fillRect(225, y - 1, 7, 3); g.fillStyle = C.woodL; g.fillRect(226, y, 5, 1); }
   });
   a.antesDaLuz = t => { // trapézio balançando no alto, com a sombra passando pelo picadeiro
     const bx = 320 + Math.sin(t * 1.1) * 40, by = 124 + Math.abs(Math.cos(t * 1.1)) * 6;
@@ -1631,13 +2387,13 @@ function criarBastidores() {
   for (const cx of [110, 200]) {
     poe(a, penteadeira, cx, 132, [cx - 26, 116, cx + 26, 132]);
     poe(a, banquinho, cx, 152, [cx - 5, 148, cx + 5, 152]);
-    uso(a, 'sentada', 'cima', false, cx, 152, 3, 5); // sentar de frente para o espelho
+    uso(a, 'sentada', 'cima', false, cx, 152, 1, 5); // sentar de frente para o espelho
     a.luzes.push({ x: cx, y: 98, r: 40, a: 0.3 });
     for (let x = 10; x <= 46; x += 6) a.lampadas.push([cx - 29 + x, 81, 2]); // canto de cima da lâmpada 2x2 do espelho
   }
   poe(a, mesaCostura, 432, 142, [386, 124, 478, 142]);
   poe(a, banquinho, 432, 162, [427, 158, 437, 162]); // lugar vazio de quem costura
-  uso(a, 'sentada', 'cima', false, 432, 162, 3, 5);
+  uso(a, 'sentada', 'cima', false, 432, 162, 1, 5);
   poe(a, manequim, 500, 140, [495, 136, 505, 140]);
   poe(a, rolosTecido, 366, 134, [354, 128, 378, 134]);
   poe(a, arara, 70, 222, [34, 214, 106, 222]); poe(a, arara, 70, 302, [34, 294, 106, 302]);
@@ -1645,11 +2401,106 @@ function criarBastidores() {
   poe(a, caixote, 548, 296, [538, 289, 558, 296]); poe(a, caixote, 570, 302, [560, 295, 580, 302]);
   poe(a, barril, 612, 262, [605, 257, 619, 262]); poe(a, aroSuporte, 604, 170, [598, 166, 610, 170]); usoAro(a, 604, 170);
   novaBola(a, 520, 252); a.limitesBola = [20, 108, 620, 336];
+  // Canto de treino da Trapezista: trapézio baixo num pórtico, com colchonete embaixo. Fica nos bastidores (e não
+  // no picadeiro) para não tapar a plateia nem ocupar o chão em volta do picadeiro na hora da apresentação.
+  // A barra balança de leve sozinha. Com o A, a Lalai sobe no degrau, dá um pulinho e fica pendurada pelas mãos
+  // alguns segundos (é criança: não aguenta o peso por muito tempo, os braços tremem e ela solta no colchonete).
+  const TREINO = { x: 164, base: 326 };                       // no canto de baixo à esquerda, ao lado da arara
+  {
+    const g = a.chao.getContext('2d'), x0 = TREINO.x - 19, x1 = TREINO.x + 19, y0 = TREINO.base - 14, y1 = TREINO.base + 12;
+    g.fillStyle = 'rgba(20,8,10,0.35)'; g.fillRect(x0 + 1, y1 + 1, x1 - x0 + 1, 2);             // sombrinha no chão
+    g.fillStyle = C.out; g.fillRect(x0 - 1, y0 - 1, x1 - x0 + 3, y1 - y0 + 3);
+    g.fillStyle = '#3a5a8c'; g.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 - 2);                        // tampo do colchonete
+    g.fillStyle = '#5276ac'; g.fillRect(x0, y0, x1 - x0 + 1, 1);
+    g.fillStyle = '#28406a'; g.fillRect(x0, y1 - 2, x1 - x0 + 1, 3);                               // espessura, de frente
+    g.fillStyle = '#9ab4d8'; for (let x = x0 + 2; x <= x1 - 2; x += 3) { g.fillRect(x, y0 + 1, 1, 1); g.fillRect(x, y1 - 4, 1, 1); } // pesponto
+    for (const yy of [y0 + 8, y0 + 16]) { g.fillStyle = '#304e7e'; g.fillRect(x0, yy, x1 - x0 + 1, 1); }       // gomos
+  }
+  poe(a, porticoTreino, TREINO.x, TREINO.base, [TREINO.x - 26, TREINO.base - 3, TREINO.x - 20, TREINO.base]);
+  a.colisoes.push([TREINO.x + 19, TREINO.base - 3, TREINO.x + 25, TREINO.base]);
+  const BALANCO = 2.4, TRAVE_Y = TREINO.base - 71, BARRA_Y = TREINO.base - 50, CORDA = BARRA_Y - TRAVE_Y;
+  // Degrau no colchonete, um pouco à frente da barra: ela sobe nele, pula para trás e para cima até a barra e,
+  // quando solta, cai no colchonete atrás do degrau (embaixo da barra), não em cima dele.
+  const DEGRAU_BASE = TREINO.base + 8, DEGRAU_ALT = 10, NO_DEGRAU_Y = DEGRAU_BASE + 1, CAI_Y = TREINO.base - 2;
+  poe(a, degrauTreino, TREINO.x, DEGRAU_BASE, [TREINO.x - 7, DEGRAU_BASE - 4, TREINO.x + 7, DEGRAU_BASE]);
+  let pend = null, solta = { t: -99, th: 0 };                     // pendurada agora / quando soltou (a barra segue balançando)
+  const anguloBarra = t => {
+    if (pend && pend.fase === 'pendurada') return pend.th;
+    const d = t - solta.t;
+    return 0.05 * Math.sin(t * 1.3) + (d >= 0 && d < 12 ? solta.th * Math.exp(-d / 2.5) * Math.cos(d * BALANCO) : 0);
+  };
+  const barraEm = th => Math.round(BARRA_Y + CORDA * Math.sin(th) * 0.5 - CORDA * (1 - Math.cos(th)));
+  const FASES = [['sobe', 0.45], ['pronta', 0.25], ['pulo', 0.3], ['pendurada', 3.2], ['cai', 0.35]];
+  const PEND_DUR = 3.2, PEND_CANSADA = 1.0;                       // último segundo pendurada: braços tremendo
+  const sombra = (x, y, rx) => { ctx.fillStyle = 'rgba(20,8,10,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.3, 0, 0, Math.PI * 2); ctx.fill(); };
+  // desenha com a sola na linha yPes da tela (sola na linha 30 do quadro normal e na 38 do pendurado)
+  const pes = (img, x, yPes) => ctx.drawImage(img, x - LALAI_OX, yPes - (img.height > 36 ? 38 : 30));
+  // Pendurada ela é desenhada NA FRENTE da barra (FRENTE_BARRA), com as mãos fechadas por cima da madeira e
+  // viradas para a câmera: a mão começa 2 px acima do topo da barra; a sola fica SOLA_PEND abaixo do topo.
+  const MAO_TOPO = 2, SOLA_PEND = 38 - MAO_TOPO - 2, FRENTE_BARRA = TREINO.base + 0.5;
+  usoAcao(a, TREINO.x, TREINO.base, 18, () => {
+    const de = [jog.x, jog.y];
+    const ac = { t: 0, fase: 'sobe', k: 0, u: 0, th: 0, fim: false };
+    ac.passo = dt => {
+      ac.t += dt;
+      let tt = ac.t; ac.fase = null;
+      for (const [nome, dur] of FASES) { if (tt < dur) { ac.fase = nome; ac.k = tt / dur; ac.u = tt; break; } tt -= dur; }
+      jog.dir = 'cima';
+      if (!ac.fase) { ac.fim = true; pend = null; jog.x = TREINO.x; jog.y = CAI_Y; return; }
+      if (ac.fase === 'sobe') { jog.x = de[0] + (TREINO.x - de[0]) * ac.k; jog.y = de[1] + (NO_DEGRAU_Y - de[1]) * ac.k; }
+      else if (ac.fase === 'pronta') { jog.x = TREINO.x; jog.y = NO_DEGRAU_Y; }
+      else if (ac.fase === 'pulo') { jog.x = TREINO.x; jog.y = NO_DEGRAU_Y + (FRENTE_BARRA - NO_DEGRAU_Y) * ac.k; }
+      else if (ac.fase === 'pendurada') {
+        // ela balança as pernas para ir e vir; o balanço vai morrendo e no fim ela só aguenta
+        ac.th = 0.16 * Math.sin(ac.u * BALANCO) * Math.exp(-ac.u / 2.5); pend = ac; jog.y = FRENTE_BARRA;
+      } else {
+        if (pend) { solta = { t: relogio, th: ac.th }; pend = null; }
+        jog.y = TREINO.base + (CAI_Y - TREINO.base) * ac.k;
+      }
+    };
+    ac.desenhar = () => {
+      const x = TREINO.x, k = ac.k;
+      if (ac.fase === 'sobe') {                                    // um passo para cima do degrau
+        const alt = DEGRAU_ALT * k * k;
+        sombra(Math.round(jog.x), Math.round(jog.y), 5); pes(SPR.cima[k < 0.5 ? 1 : 2], Math.round(jog.x), Math.round(jog.y - alt));
+      } else if (ac.fase === 'pronta') {                           // dobra um pouquinho os joelhos antes do pulo
+        pes(SPR.cima[0], x, Math.round(NO_DEGRAU_Y - DEGRAU_ALT + Math.sin(Math.PI * k)));
+      } else if (ac.fase === 'pulo') {                             // pula com os braços para cima até a barra
+        const fim = barraEm(anguloBarra(relogio)) + SOLA_PEND, ini = NO_DEGRAU_Y - DEGRAU_ALT;
+        pes(SPR_PENDURADA[0], x, Math.round(ini + (fim - ini) * k - 4 * Math.sin(Math.PI * k)));
+      } else if (ac.fase === 'pendurada') {
+        const u = ac.u, cansada = u > PEND_DUR - PEND_CANSADA;
+        const f = !cansada && u < 2 ? [0, 1, 0, 2][Math.floor(u * 4) % 4] : 0;
+        const treme = cansada ? (Math.floor(u * 14) % 2 ? 1 : -1) : 0;
+        const escorrega = u > PEND_DUR - 0.4 ? 1 : 0;              // as mãos já escorregando
+        sombra(x, Math.round(TREINO.base - 1 + CORDA * Math.sin(ac.th) * 0.5), 4);
+        ctx.drawImage(SPR_PENDURADA[f], x - LALAI_OX + treme, barraEm(ac.th) - 2 - MAO_TOPO + escorrega);
+      } else if (ac.fase === 'cai') {                              // solta e cai de pé no colchonete
+        const ini = barraEm(solta.th) + SOLA_PEND, yPes = Math.round(ini + (CAI_Y - ini) * k * k);
+        sombra(x, Math.round(jog.y), 3 + 2 * k);
+        pes(k < 0.4 ? SPR_PENDURADA[0] : SPR.cima[1], x, yPes);
+      }
+    };
+    jog.acao = ac; jog.uso = null;
+    return true;
+  });
+  a.objetos.push({ base: TREINO.base + 0.2, draw: t => {
+    // A barra vai para a frente e para trás (na direção de quem olha): para a frente ela desce na tela e sobe no ar.
+    const th = anguloBarra(t), by = barraEm(th), sy = Math.round(TREINO.base - 4 + CORDA * Math.sin(th) * 0.5);
+    ctx.fillStyle = 'rgba(20,8,10,0.3)'; ctx.beginPath(); ctx.ellipse(TREINO.x, sy, 12, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d8ccb0';
+    for (const ox of [-11, 11]) ctx.fillRect(TREINO.x + ox, TRAVE_Y, 1, by - TRAVE_Y);   // cordas
+    ctx.fillStyle = C.out; ctx.fillRect(TREINO.x - 13, by - 1, 27, 4);
+    ctx.fillStyle = C.gold; ctx.fillRect(TREINO.x - 12, by, 25, 2);
+    ctx.fillStyle = '#f0dc9a'; ctx.fillRect(TREINO.x - 12, by, 25, 1);
+  } });
   poe(a, pedestal, 592, 330, [581, 324, 603, 330]); uso(a, 'em pe', 'baixo', false, 592, 330, 12, 11);
   poe(a, cortinaPresa, 282, 362, [276, 346, 290, 360]);
   { const espelho = mk(cortinaPresa.width, cortinaPresa.height, g => { g.translate(cortinaPresa.width, 0); g.scale(-1, 1); g.drawImage(cortinaPresa, 0, 0); }); poe(a, espelho, 358, 362, [350, 346, 364, 360]); }
   a.colisoes.push([0, 344, 288, 360], [352, 344, 640, 360]);
   a.luzes.push({ x: 432, y: 108, r: 62, a: 0.34 }, { x: 320, y: 162, r: 76, a: 0.3 }, { x: 320, y: 352, r: 50, a: 0.2 });
+  // O depósito fica atrás desta lona, mas NÃO tem entrada aqui: os habitantes evitam falar do lugar e a
+  // Lalai só chega lá quando a menina a levar (Livro dos Habitantes, ficha da Menina do depósito).
   a.saidas = [{ nome: 'Picadeiro', zona: [296, 354, 344, 400], destino: 'picadeiro', chegada: [320, 116, 'baixo'] }];
   a.alto = mk(W, H, g => { // lampiões pendurados e um varal de luzinhas junto à lona
     corda(g, a, 16, 100, 624, 100, 18);
@@ -1662,13 +2513,890 @@ function criarBastidores() {
   return a;
 }
 
-const AREAS = { praca: criarPraca(), entrada: criarEntrada(), jabutis: criarJabutis(), tendas: criarTendas(), picadeiro: criarPicadeiro(), bastidores: criarBastidores() };
+// ---------------------------------------------------------------- DEPÓSITO (atrás dos bastidores)
+// Barracão de tábuas onde o circo guarda o que saiu de cena. O telhado tem furos, o pó cobriu tudo e as
+// marcas de arrasto no assoalho vão todas da porta para dentro: as coisas chegam aqui e param. Não tem
+// lampadinha, bandeirinha nem fogueira — a única luz morna é o vão por onde se volta para os bastidores.
+// SEM ENTRADA NO MAPA, de propósito: nenhuma área leva até aqui e não há pista, placa nem fala apontando
+// o lugar. A descoberta é um acontecimento narrativo — a menina leva a Lalai (Livro dos Habitantes, ficha
+// da Menina do depósito), cena ainda não implementada. Para avaliar o cenário durante o desenvolvimento,
+// use o atalho de teste no fim do arquivo (bloco marcado para remoção).
+const DEP_FUROS = [[170, 250], [330, 288], [522, 196]]; // furos no telhado, por onde entra a luz e cai o pó
+const DEP_ARRASTO = [[292, 344, 148, 262], [328, 342, 246, 256], [308, 338, 300, 206], [344, 344, 414, 236], [338, 340, 492, 272]];
+const DEP_VAZIOS = [[352, 258, 30, 22], [138, 282, 26, 18], [560, 290, 24, 18]]; // quadrados sem pó, de caixas que saíram do lugar
+// Vagas dos experimentos desativados: [centro x, base y, largura, altura, semente do pano].
+// PLACEHOLDER: por enquanto cada vaga tem um pano encardido por cima. Quando os experimentos tiverem sprite,
+// troca-se o pano pelo sprite aqui mesmo — lugar, tamanho e colisão já ficam reservados.
+const DEP_VAGAS = [
+  [206, 158, 30, 26, 1], [372, 156, 36, 30, 2],
+  [76, 222, 32, 28, 3], [236, 232, 26, 22, 4], [336, 210, 24, 20, 5], [492, 224, 34, 30, 6],
+  [104, 306, 30, 26, 7], [400, 312, 28, 24, 8]
+];
+function criarDeposito() {
+  const a = novaArea('deposito', 'Depósito', [32, 118, 608, 356]);
+  a.coberta = true;      // barracão fechado: não entra chuva nem neve
+  a.escuro = 0.56;       // a luz da hora chega abafada aqui dentro
+  a.vinhetaExtra = 0.18; // e as beiradas ficam mais fechadas
+  const PAREDE = [66, 52, 42], PAREDE_D = [40, 32, 26], TABUA = [80, 62, 46], TABUA_D = [50, 38, 30], PO = [152, 144, 128];
+  a.chao = pintar(W, H, (x, y) => {
+    const n = hash(x >> 1, y >> 1), v = 0.9 + 0.2 * n;
+    if (y < 108) { // parede do fundo: tábuas em pé, uma travessa e frestas por onde entra um fio de luz
+      if (y >= 100) return dk(PAREDE_D, 0.72);
+      if (hash(Math.floor(x / 27), 3) > 0.84 && x % 27 < 2) return dk([200, 196, 176], 0.3 + 0.5 * (y / 108));
+      if (x % 27 === 0 || x % 27 === 26) return PAREDE_D;
+      if (y >= 44 && y <= 48) return dk(PAREDE_D, 1.15); // travessa
+      return dk(PAREDE, v * (0.6 + 0.3 * (y / 108)));
+    }
+    if (y >= 338) { // parede da frente, com o vão que volta para os bastidores
+      if (x >= 294 && x <= 346) {
+        if (x <= 295 || x >= 345) return dk(PAREDE_D, 0.5);
+        return dk([150, 70, 34], 0.38 + 0.45 * ((y - 338) / 22)); // a lona dos bastidores do outro lado
+      }
+      if (y <= 339) return dk(PAREDE_D, 1.15);
+      return dk(PAREDE, v * 0.5);
+    }
+    if (x < 24 || x > 615) { // paredes laterais
+      const d = x < 24 ? x : 639 - x;
+      return d >= 22 ? dk(PAREDE_D, 0.8) : dk(PAREDE, v * (0.46 + 0.02 * d) * (y % 13 === 0 ? 0.72 : 1));
+    }
+    // Assoalho velho: tábuas largas, pó por cima e as marcas de arrasto saindo da porta
+    const fila = Math.floor((y - 108) / 12);
+    let c = (y - 108) % 12 === 0 ? dk(TABUA_D, v)
+      : dk(hash(Math.floor((x + fila * 29) / 74), fila) > 0.5 ? TABUA : [68, 52, 40], v);
+    const risco = Math.min(...DEP_ARRASTO.map(s => distSeg(x, y, s))) + (hash(x >> 1, y >> 1) - 0.5) * 2.5; // beirada esfarrapada
+    const raspado = 0.85 * clamp01(1 - (risco - 1.5) / 3.5);
+    let po = clamp01(0.28 + 0.6 * hash(x >> 3, y >> 3)) * (1 - raspado);
+    for (const [rx, ry, rw, rh] of DEP_VAZIOS) {
+      if (x < rx || x >= rx + rw || y < ry || y >= ry + rh) continue;
+      po = (x === rx || x === rx + rw - 1 || y === ry || y === ry + rh - 1) ? 0.95 : 0.05; // beirada com o pó empurrado
+    }
+    c = c.map((vv, j) => vv + (PO[j] - vv) * 0.33 * po);
+    if (hash(x * 3, y * 5) > 0.994) c = dk(c, 1.2); // cisco
+    return c.map(vv => vv | 0);
+  });
+  { // embaixo de cada furo do telhado o pó caiu em monte e a água manchou a tábua
+    const g = a.chao.getContext('2d');
+    for (const [fx, fy] of DEP_FUROS) {
+      g.fillStyle = 'rgba(22,14,12,0.3)'; g.beginPath(); g.ellipse(fx, fy, 21, 8, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(178,170,148,0.28)'; g.beginPath(); g.ellipse(fx, fy, 13, 5, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // Estantes e coisas guardadas, encostadas nas paredes
+  for (const [ex, ey] of [[68, 162], [302, 156], [548, 160]]) poe(a, estante, ex, ey, [ex - 21, ey - 8, ex + 21, ey]);
+  poe(a, caixote, 124, 152, [114, 145, 134, 152]); poe(a, caixote, 142, 160, [132, 153, 152, 160]);
+  poe(a, bau, 444, 156, [427, 148, 461, 156]);
+  poe(a, barril, 596, 154, [589, 149, 603, 154]);
+  poe(a, manequim, 146, 218, [141, 214, 151, 218]);
+  poe(a, aroSuporte, 420, 214, [414, 210, 426, 214]);
+  poe(a, rolosTecido, 568, 228, [556, 222, 580, 228]);
+  poe(a, caixote, 164, 312, [154, 305, 174, 312]); poe(a, caixote, 182, 320, [172, 313, 192, 320]);
+  poe(a, bau, 222, 312, [205, 304, 239, 312]);
+  poe(a, caixote, 466, 318, [456, 311, 476, 318]);
+  poe(a, barril, 522, 310, [515, 305, 529, 310]);
+  poe(a, banco, 268, 328, [251, 323, 285, 328]); // banco guardado junto da porta
+  uso(a, 'sentada', 'baixo', false, 268, 328, 2, 17, 12);
+  poe(a, lanterna, 364, 336, [361, 333, 367, 336]); // o único lampião aceso, junto da porta
+  poe(a, lanterna, 92, 262, [89, 259, 95, 262]);    // e um apagado lá no fundo
+  // PLACEHOLDER: panos cobrindo as vagas dos experimentos desativados (ver DEP_VAGAS)
+  for (const [cx, base, w, h, s] of DEP_VAGAS) poe(a, panoCobertura(w, h, s), cx, base, [cx - (w >> 1) + 2, base - 6, cx + (w >> 1) - 2, base]);
+  a.colisoes.push([0, 338, 292, 360], [348, 338, 640, 360]); // parede da frente, dos dois lados do vão
+  a.luzes.push({ x: 320, y: 344, r: 44, a: 0.36 });          // o vão da porta
+  // Só de saída: do lado dos bastidores não existe zona de entrada, então ninguém volta por aqui sozinho
+  a.saidas = [{ nome: 'Bastidores', zona: [296, 348, 344, 400], destino: 'bastidores', chegada: [270, 118, 'baixo'], semCortina: true }];
+  a.alto = mk(W, H, g => { // teias nos cantos de cima: o barracão está parado há tempo
+    const teia = (cx, cy, sx) => {
+      g.fillStyle = 'rgba(206,202,188,0.45)';
+      for (let i = 0; i <= 5; i++) { // fios saindo do canto
+        const ang = i / 5 * Math.PI / 2;
+        for (let s = 0; s <= 34; s++) g.fillRect(Math.round(cx + sx * Math.cos(ang) * s), Math.round(cy + Math.sin(ang) * s), 1, 1);
+      }
+      for (const r of [13, 24, 34]) for (let k = 0; k <= 40; k++) { // arcos entre os fios
+        const ang = k / 40 * Math.PI / 2, rr = r * (0.94 + 0.06 * Math.cos(k / 4 * Math.PI));
+        g.fillRect(Math.round(cx + sx * Math.cos(ang) * rr), Math.round(cy + Math.sin(ang) * rr), 1, 1);
+      }
+    };
+    teia(26, 110, 1); teia(613, 110, -1);
+  });
+  a.antesDaLuz = t => { // pó flutuando na luz que entra pelos furos do telhado
+    const dia = 1 - tempo.noite;
+    if (dia < 0.05) return;
+    ctx.fillStyle = '#e4ddc6';
+    for (let i = 0; i < 30; i++) {
+      const [fx, fy] = DEP_FUROS[i % DEP_FUROS.length], p = (t * 0.055 + i * 0.137) % 1;
+      const x = Math.round(fx + (hash(i, 3) - 0.5) * 30 + Math.sin(t * 0.3 + i * 2.1) * 6);
+      const y = Math.round(fy - 4 - p * 52);
+      ctx.globalAlpha = 0.4 * dia * Math.sin(Math.PI * p);
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  };
+  // Aqui dentro é escuro de propósito, então a sala é lida em manchas. A luz que cai dos furos do telhado
+  // é fria (é o dia lá fora); a única luz morna é o lampião da porta. O fiapo espalhado existe só para
+  // nada virar breu: dá para ver o que tem no barracão, mesmo que custe a enxergar.
+  a.luzDinamica = t => {
+    const dia = 1 - tempo.noite, v = [[320, 246, 200, 0.05 + 0.07 * dia, true]];
+    for (const [fx, fy] of DEP_FUROS) v.push([fx, fy, 52, 0.3 * dia, true], [fx, fy, 20, 0.22 * dia, true]);
+    v.push([364, 292, 40, 0.3 + 0.04 * Math.sin(t * 6.3) + 0.03 * Math.sin(t * 14.7)]);
+    return v;
+  };
+  return a;
+}
+
+// ---------------------------------------------------------------- DECK DE PESCA (ao norte das tendas)
+// Rio largo correndo dentro do terreno protegido: a paliçada contorna a água e volta, mas fica longe demais
+// para caber na câmera — daqui a água sai pela borda de cima e some, sem outra margem à vista. Um deck de
+// tábuas avança sobre a correnteza; na margem de cá ficam os juncos e os barris de água. A cerca do circo e
+// o portão de volta para as tendas também estão logo abaixo da borda de baixo, fora do quadro.
+const RIO = { y0: 0, y1: 252 };                                              // a água, do alto da tela à margem
+const DECK = { x0: 272, x1: 388, y0: 148, y1: 196, px0: 306, px1: 354, py1: 256 }; // cabeça e passarela
+const PORTAO = [312, 352];                                                   // por onde se desce de volta
+const noDeck = (x, y) => (y >= DECK.y0 && y < DECK.y1 && x >= DECK.x0 && x < DECK.x1)
+  || (y >= DECK.y1 && y < DECK.py1 && x >= DECK.px0 && x < DECK.px1);
+function criarDeck() {
+  const a = novaArea('deck', 'Deck de pesca', [20, 140, 620, 352]);
+  a.topoChao = 0; // não tem paliçada: com neve, o branco começa no alto da tela
+  const CAM = [[332, 360, 330, 256]];
+  a.chao = pintar(W, H, (x, y) => {
+    const n = hash(x >> 1, y >> 1), v = 0.92 + 0.16 * n;
+    if (noDeck(x, y)) { // tábuas atravessadas, como num píer
+      if ((y - DECK.y0) % 5 === 0) return dk(WOODD, v);
+      const linha = Math.floor((y - DECK.y0) / 5);
+      return dk(hash(Math.floor(x / 54) + linha * 11, linha) > 0.5 ? WOOD : WOODL, v * 0.96);
+    }
+    if (y < RIO.y1) { // a água toma a tela toda e sai por cima: a outra margem fica longe demais para caber
+      if (y > RIO.y1 - 7) return hash(x >> 1, y >> 1) > 0.5 ? [118, 108, 98] : [92, 84, 78]; // pedregulho do raso
+      // Vai ficando funda ao se afastar da margem, mas nunca chapa: faixas de correnteza por cima de um
+      // bojo largo e lento mantêm a água viva até o alto da tela. O brilho mexido fica em sobreChao.
+      const k = clamp01((RIO.y1 - 7 - y) / 110);
+      const onda = 0.06 * Math.sin(y * 0.42 + Math.sin(x * 0.009) * 2.6) + 0.045 * Math.sin(y * 0.12 + x * 0.004);
+      const prof = clamp01(k * 0.86 + 0.1 + onda);
+      return dk([66 - 42 * prof, 112 - 58 * prof, 128 - 36 * prof], 0.97 + 0.06 * hash(x >> 1, y >> 1));
+    }
+    const borda = (hash(x >> 2, y >> 2) - 0.5) * 8; // margem de cá: grama com o caminho que desce para as tendas
+    if (Math.min(...CAM.map(s => distSeg(x, y, s))) + borda < 14) return hash(x, y) > 0.985 ? COR_SERRAGEM : dk(COR_CAMINHO, v);
+    return grama(x, y, v);
+  });
+  {
+    const g = a.chao.getContext('2d');
+    // A cerca do circo passa logo abaixo da borda de baixo: daqui só se vê a sombra dela caindo na grama,
+    // com a falha por onde se desce de volta às tendas.
+    for (const [y0, alt, op] of [[346, 4, 0.25], [350, 10, 0.45]]) {
+      g.fillStyle = 'rgba(20,8,10,' + op + ')';
+      g.fillRect(0, y0, PORTAO[0], alt); g.fillRect(PORTAO[1], y0, 640 - PORTAO[1], alt);
+    }
+    g.fillStyle = 'rgba(10,24,40,0.4)'; // a sombra do deck caindo na água
+    g.fillRect(DECK.x0 - 3, DECK.y0, 3, DECK.y1 - DECK.y0); g.fillRect(DECK.x1, DECK.y0, 3, DECK.y1 - DECK.y0);
+    g.fillRect(DECK.x0, DECK.y1, DECK.px0 - DECK.x0, 3); g.fillRect(DECK.px1, DECK.y1, DECK.x1 - DECK.px1, 3);
+    g.fillRect(DECK.px0 - 3, DECK.y1, 3, RIO.y1 - DECK.y1); g.fillRect(DECK.px1, DECK.y1, 3, RIO.y1 - DECK.y1);
+    g.fillStyle = C.out; // a beirada das tábuas
+    g.fillRect(DECK.x0, DECK.y0, DECK.x1 - DECK.x0, 1);
+    g.fillRect(DECK.x0, DECK.y0, 1, DECK.y1 - DECK.y0); g.fillRect(DECK.x1 - 1, DECK.y0, 1, DECK.y1 - DECK.y0);
+    g.fillRect(DECK.px0, DECK.y1, 1, DECK.py1 - DECK.y1); g.fillRect(DECK.px1 - 1, DECK.y1, 1, DECK.py1 - DECK.y1);
+    for (const [px, py] of [[DECK.x0 + 3, DECK.y0 + 3], [DECK.x1 - 8, DECK.y0 + 3], [DECK.x0 + 3, DECK.y1 - 10], [DECK.x1 - 8, DECK.y1 - 10]]) {
+      g.fillStyle = C.out; g.fillRect(px - 1, py - 1, 7, 9);   // o alto das estacas que seguram o deck
+      g.fillStyle = C.woodD; g.fillRect(px, py, 5, 7); g.fillStyle = C.woodL; g.fillRect(px, py, 5, 1);
+    }
+  }
+  a.sobreNeve = mk(W, H, g => { // com neve, o deck continua à vista: é por onde se anda
+    g.drawImage(a.chao, DECK.x0, DECK.y0, DECK.x1 - DECK.x0, DECK.y1 - DECK.y0, DECK.x0, DECK.y0, DECK.x1 - DECK.x0, DECK.y1 - DECK.y0);
+    g.drawImage(a.chao, DECK.px0, DECK.y1, DECK.px1 - DECK.px0, DECK.py1 - DECK.y1, DECK.px0, DECK.y1, DECK.px1 - DECK.px0, DECK.py1 - DECK.y1);
+  });
+  // A água e a margem de lá não se atravessam; só o deck avança sobre o rio
+  a.colisoes.push([0, 0, 640, DECK.y0],
+    [0, DECK.y0, DECK.x0, DECK.y1], [DECK.x1, DECK.y0, 640, DECK.y1],
+    [0, DECK.y1, DECK.px0, RIO.y1], [DECK.px1, DECK.y1, 640, RIO.y1],
+    [0, 346, PORTAO[0], 360], [PORTAO[1], 346, 640, 360]);
+  // Juncos saindo do raso da margem de cá (sem colisão: são só mato)
+  for (const x of [44, 88, 132, 178, 222, 252, 410, 444, 490, 534, 578, 612]) poe(a, junco, x, 254);
+  // No deck, do lado de cá: a tralha, uma vara sobrando e o banquinho livre para a Lalai
+  poe(a, caixote, 282, 170, [272, 163, 292, 170]);
+  poe(a, varaPesca, 298, 172, [295, 169, 301, 172]);
+  poe(a, balde, 278, 184, [272, 180, 284, 184]);
+  poe(a, banquinho, 296, 190, [291, 186, 301, 190]);
+  uso(a, 'sentada', 'cima', false, 296, 190, 1, 5); // sentar olhando a correnteza
+  // Do lado de lá, o pescador em pé pescando (ver spritePescador: provisório, sem falas) e o balde dele.
+  // Ele é o mesmo objeto o dia todo e muda de área conforme a rotina (ver rotinaPescador).
+  poe(a, balde, 352, 192, [346, 188, 358, 192]); // bem atrás dele: para guardar o peixe é só virar e abaixar
+  a.npcs.push(PESCADOR);
+  // Na margem de cá: os barris de água, o balde de carregar e um toco para sentar
+  poe(a, barril, 248, 288, [241, 283, 255, 288]); poe(a, barril, 264, 296, [257, 291, 271, 296]);
+  poe(a, balde, 232, 306, [226, 302, 238, 306]);
+  poe(a, caixote, 206, 318, [196, 311, 216, 318]);
+  poe(a, toco, 404, 292, [397, 286, 411, 292]); uso(a, 'sentada', 'cima', false, 404, 292, 1, 7);
+  poe(a, banco, 440, 322, [423, 317, 457, 322]); uso(a, 'sentada', 'baixo', false, 440, 322, 2, 17, 12);
+  for (const [x, y] of [[172, 268], [466, 262], [612, 290], [112, 300]]) poe(a, pedra, x, y, [x - 6, y - 4, x + 6, y]);
+  for (const [x, y] of [[272, 268], [396, 268], [150, 330]]) {
+    poe(a, lanterna, x, y, [x - 3, y - 3, x + 3, y]);
+    a.luzes.push({ x, y: y - 45, r: 48, a: 0.26 });
+  }
+  // ---- Fogareiro da margem, onde se esquenta o peixe. Fica aceso enquanto o pescador trabalha no deck:
+  // ele acende quando chega de manhã e, quando vai embora no fim da tarde, as brasas vão morrendo sozinhas.
+  // De noite é só cinza. (Ainda ninguém cozinha nele — isso entra com as rotinas.)
+  const FOG = { x: 480, base: 296 };
+  const fogo = () => { const h = tempo.hora; // 0 apagado, 1 aceso
+    return h >= 7.5 && h < 17 ? 1 : h >= 7 && h < 7.5 ? (h - 7) / 0.5 : h >= 17 && h < 18.5 ? 1 - (h - 17) / 1.5 : 0; };
+  poe(a, fogareiro, FOG.x, FOG.base, [FOG.x - 16, FOG.base - 8, FOG.x + 16, FOG.base]);
+  poe(a, lenha, 458, 284, [451, 280, 465, 284]);         // encostada atrás do fogareiro, fora da passagem
+  // ---- Mesa para comer, logo ao lado do fogareiro, com um banquinho em cada ponta (senta virada para a mesa,
+  // como na mesa das tendas). Os peixes já assados ficam na tábua do fim da manhã até a noite; depois que
+  // todos vão dormir, a mesa fica limpa.
+  // Mesa quadrada com um banquinho no meio de cada lado: atrás (sentada de frente, a mesa esconde o colo),
+  // nas laterais (de lado, virada para a mesa) e na frente (de costas).
+  const MESA = { x: 560, base: 326 };
+  poe(a, mesaRio, MESA.x, MESA.base, [MESA.x - 26, MESA.base - 34, MESA.x + 26, MESA.base]);
+  // o de trás é desenhado 4 px acima de onde ela senta, para o assento aparecer atrás do tampo quando está vazio
+  poe(a, banquinho, MESA.x, MESA.base - 39, [MESA.x - 5, MESA.base - 39, MESA.x + 5, MESA.base - 35]);
+  // Cada lugar tem o seu peixe. Sentada ali, ela vai comendo: depois de COMER_METADE segundos sobra a metade
+  // da cabeça, depois de COMER_TUDO só a folha. O tempo sentada soma mesmo se levantar e voltar. Os peixes
+  // são repostos no dia seguinte (quando a mesa é recolhida ou o dia vira).
+  const COMER_METADE = 4, COMER_TUDO = 10;
+  const lugares = [];
+  const lugar = (x, y, giro) => { lugares.push({ x, y, giro, uso: a.usaveis[a.usaveis.length - 1], comido: 0 }); };
+  uso(a, 'sentada', 'baixo', false, MESA.x, MESA.base - 35, 3, 5); lugar(20, 4, 0);
+  for (const lado of [-1, 1]) {
+    const bx = MESA.x + lado * 35, bb = MESA.base - 17;
+    poe(a, banquinho, bx, bb, [bx - 5, bb - 4, bx + 5, bb]);
+    uso(a, 'sentada', 'lado', lado > 0, bx, bb, 3, 5); lugar(lado < 0 ? 6 : 46, 18, lado * -Math.PI / 2);
+  }
+  poe(a, banquinho, MESA.x, MESA.base + 14, [MESA.x - 5, MESA.base + 10, MESA.x + 5, MESA.base + 14]);
+  uso(a, 'sentada', 'cima', false, MESA.x, MESA.base + 14, 1, 5); lugar(20, 28, 0);
+  // Um peixe na frente de cada lugar, em cruz, cada um numa folha de bananeira. Os dos lados ficam em pé
+  // (girados 90°), acompanhando a beirada da mesa de frente para quem senta ali.
+  const servido = (x, y, comido) => {
+    folhaServir(x, y);
+    if (comido >= COMER_TUDO) return;                            // só a folha
+    if (comido < COMER_METADE) { peixeDeitado(x, y, 1); return; }
+    ctx.save(); ctx.beginPath(); ctx.rect(x + 5, y - 2, 9, 9); ctx.clip(); // metade: fica a parte da cabeça
+    peixeDeitado(x, y, 1); ctx.restore();
+    ctx.fillStyle = C.out; ctx.fillRect(x + 4, y, 1, 5);          // beirada da mordida, com dentadas
+    ctx.fillRect(x + 5, y + 1, 1, 1); ctx.fillRect(x + 5, y + 3, 1, 1);
+  };
+  let ultimoT = null, ultimaHora = 0;
+  a.objetos.push({ base: MESA.base + 0.1, draw: t => {
+    const h = tempo.hora, dt = ultimoT === null ? 0 : Math.min(0.1, Math.max(0, t - ultimoT));
+    ultimoT = t;
+    const servindo = h >= 8.5 && h < 20.5;
+    if (!servindo || h < ultimaHora) for (const l of lugares) l.comido = 0; // mesa recolhida ou dia novo: peixe novo
+    ultimaHora = h;
+    if (!servindo) return;
+    const ox = MESA.x - 26, oy = MESA.base - 45;                // canto de cima do tampo, no mundo
+    for (const l of lugares) {
+      const u = jog.uso;                                        // (o jogo guarda uma cópia do lugar, então compara pela posição)
+      if (u && u.dir === l.uso.dir && u.cx === l.uso.cx && u.fy === l.uso.fy) l.comido += dt;
+      if (!l.giro) { servido(ox + l.x, oy + l.y, l.comido); continue; }
+      ctx.save(); ctx.translate(ox + l.x, oy + l.y); ctx.rotate(l.giro); servido(-6, -3, l.comido); ctx.restore();
+    }
+  } });
+  a.objetos.push({ base: FOG.base + 0.1, draw: t => {
+    const f = fogo(), ox = FOG.x - 17, oy = FOG.base - 17; // canto do desenho do fogareiro, sem o contorno
+    if (f > 0) {
+      for (let y = 2; y <= 7; y++) for (let x = 3; x <= 30; x++) { // brasas piscando no fundo
+        const h = hash(x * 3 + Math.floor(t * 3), y * 7 + Math.floor(t * 2.3));
+        if (h <= 1 - 0.55 * f) continue;
+        ctx.fillStyle = h > 1 - 0.12 * f ? '#ffd860' : h > 1 - 0.3 * f ? '#f08a24' : '#b02a18';
+        ctx.fillRect(ox + x, oy + y, 1, 1);
+      }
+      for (let y = 10; y <= 17; y++) for (let x = 12; x <= 21; x++) { // o brilho na boca do fogo
+        if (Math.abs(x - 16.5) > 4.5 - Math.max(0, 11 - y) * 1.2) continue;
+        const k = (y - 10) / 7;
+        ctx.globalAlpha = f * (0.35 + 0.55 * k) * (0.85 + 0.15 * Math.sin(t * 9 + x));
+        ctx.fillStyle = k > 0.6 ? '#f08a24' : '#b02a18'; ctx.fillRect(ox + x, oy + y, 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 4; i++) { // chamas baixas, de fogo de cozinhar, subindo pela grelha
+        const x = ox + 7 + i * 6, h = Math.round(f * (2 + 2 * Math.abs(Math.sin(t * 7 + i * 1.9))));
+        if (h <= 0) continue;
+        ctx.fillStyle = '#f08a24'; ctx.fillRect(x, oy + 2 - h, 2, h);
+        ctx.fillStyle = '#ffd860'; ctx.fillRect(x, oy + 3 - h, 1, Math.max(1, h - 1));
+      }
+    }
+    ctx.fillStyle = C.metal; ctx.fillRect(ox + 3, oy + 2, 28, 1);  // o aro da grelha
+    ctx.fillStyle = '#5a5462'; for (const gy of [3, 5, 7]) ctx.fillRect(ox + 3, oy + gy, 28, 1); // as barras
+    if (f > 0.5) {
+      // Dois peixes assando em cima da grelha: vão tostando devagar (cada um num ponto) e soltando vapor.
+      // Quando um fica pronto, outro cru toma o lugar — é uma leva atrás da outra.
+      peixeDeitado(ox + 4, oy + 2, 0.15 + 0.8 * ((t / 45) % 1));
+      peixeDeitado(ox + 18, oy + 3, 0.15 + 0.8 * ((t / 45 + 0.45) % 1));
+      ctx.fillStyle = '#ece8f0';
+      for (let i = 0; i < 5; i++) {
+        const p = (t * 0.55 + i / 5) % 1;
+        ctx.globalAlpha = 0.55 * (1 - p);
+        ctx.fillRect(Math.round(ox + 6 + i * 5 + Math.sin(t * 2 + i * 1.7) * 2), Math.round(oy + 1 - p * 13), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+  } });
+  // Esquentar as mãos no fogareiro, de um lado ou do outro — só com ele aceso
+  a.usoLivre = (x, y) => {
+    if (fogo() < 0.4) return null;
+    for (const [cx, esq] of [[FOG.x - 25, false], [FOG.x + 26, true]]) {
+      if (Math.abs(x - cx) <= 12 && y >= FOG.base - 14 && y <= FOG.base + 10)
+        return { pose: 'maos', dir: 'lado', esquerda: esq, cx, larg: 0, fy: FOG.base, ordem: FOG.base + 0.5 };
+    }
+    return null;
+  };
+  a.antesDaLuz = t => { // a fumaça subindo do fogareiro e se desfazendo sobre a água
+    const f = fogo(); if (f <= 0.02) return;
+    ctx.fillStyle = 'rgb(150,146,160)';
+    for (let i = 0; i < 5; i++) {
+      const p = (t * 0.1 + i / 5) % 1, x = FOG.x + Math.sin(t * 0.5 + i * 2.1) * 4 + p * 14, y = FOG.base - 20 - p * 70, r = 2 + p * 9;
+      ctx.globalAlpha = 0.18 * f * (1 - p); ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+  a.luzDinamica = t => { // a luz das brasas, tremendo
+    const f = fogo(); if (f <= 0) return [];
+    return [[FOG.x, FOG.base - 12, 46, f * (0.26 + 0.04 * Math.sin(t * 11) + 0.03 * Math.sin(t * 23))],
+            [FOG.x, FOG.base - 4, 14, f * 0.4]];
+  };
+  a.saidas = [{ nome: 'Tendas', zona: [PORTAO[0], 348, PORTAO[1], 400], destino: 'tendas', chegada: [332, 112, 'baixo'] }];
+  a.alto = mk(W, H);
+  // A correnteza e os peixes ficam embaixo de tudo, na água (com o rio congelado, some tudo)
+  a.sobreChao = t => {
+    if (clima.neveChao > 0.5) return;
+    const foraDoDeck = (x0, x1, y) => {
+      if (y < DECK.y0 || y >= DECK.py1) return true;
+      const [d0, d1] = y < DECK.y1 ? [DECK.x0, DECK.x1] : [DECK.px0, DECK.px1];
+      return x1 <= d0 || x0 >= d1;
+    };
+    ctx.fillStyle = 'rgba(196,224,244,0.34)'; // riscos de correnteza, indo para a direita
+    for (let i = 0; i < 70; i++) {
+      const y = RIO.y0 + 5 + (i * 71) % (RIO.y1 - RIO.y0 - 12), comp = 5 + Math.round(9 * hash(i, 4));
+      const x = ((hash(i, 3) * (W + 90) + t * (9 + 16 * hash(i, 2))) % (W + 90)) - 45;
+      if (foraDoDeck(x, x + comp, y)) ctx.fillRect(Math.round(x), y, comp, 1);
+    }
+    for (let i = 0; i < 5; i++) { // peixes passando por baixo d'água, devagar
+      const p = (t * (0.03 + 0.022 * hash(i, 9)) + i * 0.21) % 1;
+      const y = Math.round(RIO.y0 + 22 + (i * 53) % (RIO.y1 - RIO.y0 - 46) + Math.sin(t * 0.6 + i * 2.1) * 5);
+      const x = Math.round(-18 + p * (W + 36));
+      if (!foraDoDeck(x - 5, x + 6, y)) continue;
+      ctx.fillStyle = 'rgba(14,32,50,0.45)';
+      ctx.fillRect(x - 3, y, 7, 2); ctx.fillRect(x - 1, y - 1, 4, 4);
+      const rabo = Math.sin(t * 7 + i) > 0 ? -1 : 0;
+      ctx.fillRect(x - 6, y + rabo, 3, 2);
+    }
+  };
+  // A pescaria (vara, linha, boia e peixe) e, de dia, libélulas rasantes sobre a água
+  // a vara só aparece quando ele está de fato pescando (de noite ele nem está aqui)
+  a.efeitos = t => { if (PESCADOR.local === 'deck' && !PESCADOR.viagem) desenharPescaria(PESCADOR, t); efeitosDoRio(t); };
+  const efeitosDoRio = t => {
+    const quantas = Math.round(5 * (1 - tempo.noite) * (1 - precip()) * (clima.neveChao > 0.5 ? 0 : 1));
+    for (let i = 0; i < quantas; i++) {
+      const x = Math.round(130 + (i * 97) % 380 + Math.sin(t * 0.8 + i * 1.9) * 42);
+      const y = Math.round(RIO.y1 - 96 + (i * 41) % 74 + Math.cos(t * 1.1 + i * 2.3) * 12);
+      if (noDeck(x, y) || noDeck(x, y + 7)) continue;                          // libélula é bicho de água, não de tabuado
+      ctx.fillStyle = 'rgba(10,26,40,0.2)'; ctx.fillRect(x - 1, y + 7, 3, 1); // a sombrinha na água
+      ctx.fillStyle = Math.floor(t * 11 + i) % 2 ? 'rgba(190,230,245,0.75)' : 'rgba(150,200,230,0.55)';
+      ctx.fillRect(x - 3, y - 1, 3, 1); ctx.fillRect(x + 1, y - 1, 3, 1);       // as asas batendo
+      ctx.fillStyle = '#3a6a8a'; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y + 1, 1, 2);
+    }
+  };
+  return a;
+}
+
+const AREAS = { praca: criarPraca(), entrada: criarEntrada(), jabutis: criarJabutis(), tendas: criarTendas(), picadeiro: criarPicadeiro(), bastidores: criarBastidores(), deposito: criarDeposito(), deck: criarDeck() };
 let area = AREAS.entrada;
+
+// ================================================================ Ato III — encontro com o "Bobinsky" (o Gêmeo)
+// Primeira parte apenas (texto do usuário, 2026-12-02): apresentação, os jabutis chamados Robson e a promessa de
+// ajudar a Lalai a voltar para casa. Termina em "precisarei de uma pequena ajuda sua..."; a explicação da
+// tarefa, a pegadinha e as escolhas de aceitar entram depois. Só acontece na área dos jabutis, de manhã (rotina
+// dele). O Gêmeo se passa pelo irmão: nada no roteiro denuncia que ele está fingindo.
+const GEMEO_NPC = AREAS.tendas.npcs.find(n => n.tipo === 'gemeo');
+const VIAJANTE_NPC = AREAS.praca.npcs.find(n => n.tipo === 'viajante');
+// ---- Corte de câmera: durante uma conversa, a tela mostra OUTRA área por alguns instantes (a jogadora some e
+// continua onde estava). Usado na cena da teoria dos Robsons, para mostrar a Viajante andando com a bolsa na praça.
+// Entra e sai com um escurecer rápido. Quem está falando fica fora de quadro: o balão vai para um ponto fixo.
+let corte = null;
+const CORTE_FADE = 0.3, CORTE_BALAO = { x: 320, topo: 300 };
+function iniciarCorte(idArea) {
+  if (corte) return;
+  corte = { fase: 'entrando', t: 0, destino: idArea, areaAnterior: area, guardado: null };
+}
+function terminarCorte() { if (corte && corte.fase === 'mostrando') { corte.fase = 'saindo'; corte.t = 0; } }
+function atualizarCorte(dt) {
+  if (!corte) return;
+  corte.t += dt;
+  if (corte.fase === 'entrando' && corte.t >= CORTE_FADE) {
+    corte.fase = 'mostrando'; corte.t = 0; area = AREAS[corte.destino];
+    const v = VIAJANTE_NPC;                               // ela atravessa a praça andando, com a mochila nas costas
+    if (v && corte.destino === 'praca') {
+      corte.guardado = { x: v.x, y: v.y, dir: v.dir, esquerda: v.esquerda, andando: v.andando, anim: v.anim };
+      v.x = 150; v.y = 228; v.dir = 'lado'; v.esquerda = false; v.andando = true; v.anim = 0;
+    }
+  } else if (corte.fase === 'saindo' && corte.t >= CORTE_FADE) {
+    const g = corte.guardado, v = VIAJANTE_NPC;
+    if (g && v) Object.assign(v, g);
+    area = corte.areaAnterior; corte = null; return;
+  }
+  if (corte && corte.fase === 'mostrando') {              // a Viajante caminha pela praça enquanto ele fala
+    const v = VIAJANTE_NPC;
+    if (v && corte.guardado) { v.x = Math.min(430, v.x + 20 * dt); v.anim += dt; v.andando = true; }
+  }
+}
+function corteEscuro() { // 0 = nada, 1 = tela preta
+  if (!corte) return 0;
+  if (corte.fase === 'entrando') return clamp01(corte.t / CORTE_FADE);
+  if (corte.fase === 'saindo') return 1 - clamp01(corte.t / CORTE_FADE);
+  return 0;
+}
+// Cenas 4 e 5 (texto do usuário, 2026-12-04): a teoria dos Robsons e a explicação da tarefa. A história do
+// "mecanismo" da bolsa é MENTIRA do gêmeo — ele não sabe da bússola nem do compartimento secreto, e nada disso
+// vira mecânica de jogo. Ao fim, a missão começa e a jogadora volta a andar.
+function passosDaMissao(G) {
+  const olha = (a, b) => viraPara(a, b.x - a.x, b.y - a.y);
+  const gesto = nome => { G.gesto = nome; if (!nome) olha(G, jog); };
+  return [
+    // Cena 4 — A teoria científica dos Robsons
+    { fala: 'gemeo', texto: 'Magnífico! Sabia que poderia contar com você! Vamos começar nossa aventura!' },
+    { fala: 'gemeo', texto: 'Sabe, existe uma característica dos Robsons que ainda não foi devidamente estudada!' },
+    { fala: 'gemeo', texto: 'Tenho motivos para acreditar que eles possuem um extraordinário senso de orientação. Dizem que conseguem encontrar o caminho de volta mesmo quando são levados para lugares desconhecidos!' },
+    { espera: 0.5 },                                      // ele se aproxima um pouco, em tom confidencial
+    { fala: 'gemeo', texto: 'E se essa habilidade pudesse nos ajudar a encontrar os caminhos entre mundos?' },
+    { acao: () => iniciarCorte('praca'), ate: () => corte && corte.fase === 'mostrando' },  // câmera na praça
+    { espera: 0.8 },
+    { fala: 'gemeo', texto: 'Está vendo aquela visitante? A Viajante?' },
+    { fala: 'gemeo', texto: 'Ouvi dizer que aquela bolsa guarda um mecanismo bastante peculiar... Dizem que ele é capaz de fazer qualquer pessoa que entre nela retornar ao seu local de origem!' },
+    { espera: 0.5 },
+    { acao: () => terminarCorte(), ate: () => !corte },   // câmera volta para os jabutis
+    { espera: 0.4 },
+    { fala: 'gemeo', texto: 'Imagine só! Se os Robsons realmente possuem esse extraordinário senso de orientação, talvez consigam interagir com esse mecanismo!' },
+    { fala: 'gemeo', texto: 'Precisamos realizar um pequeno experimento! Gostaria que colocasse um dos nossos magníficos Robsons na bolsa da Viajante. Depois, poderemos observar seu comportamento!' },
+    { fala: 'gemeo', texto: 'Se minha teoria estiver correta, talvez encontremos uma pista que nos ajude a descobrir o caminho de volta para sua casa!' },
+    { espera: 0.8 },                                                                        // sorri, satisfeito
+    // Cena 5 — Explicação prática da tarefa
+    { espera: 0.4 },
+    { fala: 'gemeo', texto: 'Porém, não podemos deixar que ela interfira no nosso experimento. Precisamos conduzi-lo com um pouquinho de discrição!' },
+    { fala: 'gemeo', texto: 'Afinal, aquela bolsa é um pertence pessoal da nossa visitante. Não podemos simplesmente pegá-la ou sair mexendo!' },
+    { fala: 'gemeo', texto: 'Sua tarefa será escolher um dos nossos Robsons e colocá-lo dentro da bolsa dela, sem que ela perceba!' },
+    { espera: 0.5 },                                      // expressão séria, de procedimento científico
+    { fala: 'gemeo', texto: 'Precisaremos observar o comportamento do pequeno explorador e verificar se minha hipótese está correta!' },
+    { fala: 'gemeo', texto: 'Mas não será uma tarefa tão simples. Ela parece ter um apego bastante especial à sua bolsa e dificilmente a deixa desacompanhada.' },
+    { fala: 'gemeo', texto: 'Portanto, você precisará encontrar uma maneira de distraí-la antes de realizar o experimento!' },
+    { acao: () => gesto('bracos') },                      // gesto grandioso, encerrando a apresentação
+    { fala: 'gemeo', texto: 'Escolha seu Robson com sabedoria! Afinal, estamos prestes a fazer história na ciência!' },
+    { acao: () => gesto(null) }
+  ];
+}
+// Começo da missão: a Lalai volta a andar e o objetivo passa a ser a tarefa. Depois de aceita, não há como
+// desistir (regra do usuário), então o Bobinsky não oferece mais conversa.
+function comecarMissaoJabutis() {
+  historia.missaoJabutis = 'aceita';
+  // descoberta aprovada pelo usuário (2026-12-04): sai da fala dele sobre o apego dela à bolsa
+  Objetivos.descoberta({ id: 'bolsa', texto: 'A Viajante quase não larga a bolsa.' });
+  Objetivos.concluir('ajuda'); Objetivos.remover('voltar');
+  Objetivos.definir({ id: 'tarefa', texto: 'Ponha um Robson na bolsa da Viajante',
+    detalhe: 'Sem que ela perceba. A mochila fica bem na frente dela: só dá para mexer se alguma coisa prender a atenção dela por bastante tempo.' });
+  Objetivos.definir({ id: 'seguir', texto: 'Siga a Viajante e descubra uma distração',
+    detalhe: 'Ela saiu da praça. Alguma coisa do circo precisa prender a atenção dela por bastante tempo.' });
+  VIAJ.rota = VIAJ_ROTA; VIAJ.perna = 0; VIAJ.ponto = 0; VIAJ.chegou = false;   // ela vai ver o picadeiro
+  VIAJANTE_NPC.area = 'praca'; VIAJANTE_NPC.livres = []; VIAJANTE_NPC.vel = 26;
+}
+// Progresso só desta sessão (o protótipo do circo não tem save; o save entra quando floresta e circo forem para o
+// jogo principal). missaoJabutis: null (ainda não falou com ele) → 'apresentada' (parte 1 vista) → 'recusada' ou
+// 'aceita'. A recusa acontece na parte 2 (ainda não escrita): recusando, a Lalai fica livre pelo circo e, para voltar
+// à história, procura o Bobinsky de manhã nos jabutis (regra do usuário, 2026-12-03).
+const historia = { encontroGemeo: false, missaoJabutis: null, bussola: false, contou: false };
+// ---- Missão dos Robsons (parte jogável). A Viajante sai da praça e vai ver o picadeiro; lá a Lalai precisa
+// prender a atenção dela por tempo suficiente para pôr um Robson na mochila sem que ela perceba.
+const VIAJ = { area: 'praca', atencao: null, pendente: null, rota: null, perna: 0, ponto: 0, chegou: false, reagindo: 0, bolsa: null };
+const PONTO_VIAJANTE = [290, 292];                       // onde ela para no picadeiro
+const PONTO_MOCHILA = [290, 308];                        // no chão, logo à frente dela: ela veria qualquer um mexendo
+const MOCHILA_PERTO = 20;                                // distância para a Lalai alcançar a mochila no chão
+const VIAJ_ROTA = [
+  { pts: [[200, 236], [300, 236], [300, 150], [320, 100]] },
+  { troca: 'picadeiro', em: [320, 338] },
+  { pts: [[320, 320], PONTO_VIAJANTE] }
+];
+const CARREGA_VEL = 0.6;                                 // ela anda a 60% da velocidade com um jabuti no colo
+const MOCHILA_DUR = 3;                                   // tempo da ação de pôr o Robson na mochila
+// Uma distração vira "atenção" da Viajante por um tempo. Só a do canhão dura o bastante para a ação inteira.
+function distrair(id, x, y, dur, atraso) {
+  if (historia.missaoJabutis !== 'aceita' || historia.bussola) return;
+  if (VIAJ.area !== area.id || !VIAJ.chegou || VIAJ.reagindo > 0) return;
+  VIAJ.pendente = { id, x, y, dur, em: relogio + (atraso || 0) };
+}
+const atencaoAtiva = () => !!(VIAJ.atencao && relogio < VIAJ.atencao.ate);
+function viajanteNaArea(id) { pescadorNaArea(VIAJANTE_NPC, id); VIAJ.area = id; }
+function atualizarViajante(n, dt) {
+  if (VIAJ.reagindo > 0) { n.andando = false; return; }   // falando com a Lalai depois de perceber o Robson
+  if (VIAJ.rota) {                                       // indo da praça para o picadeiro
+    const perna = VIAJ.rota[VIAJ.perna];
+    if (!perna) { // chegou: tira a mochila das costas, põe no chão e fica de olho nela
+      VIAJ.rota = null; VIAJ.chegou = true; n.andando = false; n.dir = 'baixo';
+      n.sprites = SPR_VIAJANTE_SEM; VIAJ.bolsa = PONTO_MOCHILA.slice();
+      Objetivos.definir({ id: 'seguir', texto: 'Siga a Viajante e descubra uma distração',
+        detalhe: 'Ela tirou a mochila e deixou no chão, bem na frente dela, no picadeiro.' });
+      return;
+    }
+    if (perna.troca) { viajanteNaArea(perna.troca); n.x = perna.em[0]; n.y = perna.em[1]; VIAJ.perna++; VIAJ.ponto = 0; return; }
+    const pt = perna.pts[VIAJ.ponto];
+    if (!pt) { VIAJ.perna++; VIAJ.ponto = 0; return; }
+    if (gemeoAnda(n, pt, dt)) VIAJ.ponto++;
+    return;
+  }
+  if (VIAJ.pendente && relogio >= VIAJ.pendente.em) {     // a distração começa a valer
+    const p = VIAJ.pendente; VIAJ.pendente = null;
+    VIAJ.atencao = { id: p.id, x: p.x, y: p.y, ate: relogio + p.dur };
+  }
+  n.andando = false;
+  if (atencaoAtiva()) viraPara(n, VIAJ.atencao.x - n.x, VIAJ.atencao.y - n.y);              // olha a distração
+  else if (VIAJ.bolsa) { n.dir = 'baixo'; n.esquerda = false; }   // parada de frente, com a mochila no chão à frente dela
+}
+// Onde fica o balão de cada um que fala nas cenas da missão
+function posicaoDe(quem) {
+  if (quem === 'lalai') return { x: jog.x, topo: jog.y - 32 };
+  if (quem === 'viajante') return { x: VIAJANTE_NPC.x, topo: VIAJANTE_NPC.y - 48 };
+  if (quem === 'bobinsky') return BOBINSKY_NPC ? { x: BOBINSKY_NPC.x, topo: BOBINSKY_NPC.y - 46 } : null;
+  return { x: GEMEO_NPC.x, topo: GEMEO_NPC.y - 46 };
+}
+let BOBINSKY_NPC = null;
+// ---- Pegar, carregar e largar um Robson
+function pegarJabuti(n) {
+  pescadorNaArea(n, null); n.parado = false; n.escondido = 0; n.abrigado = false;
+  const i = jabutisVoltando.indexOf(n); if (i >= 0) jabutisVoltando.splice(i, 1);
+  jog.carrega = n;
+}
+function porNoChao() {
+  const n = jog.carrega; if (!n) return;
+  jog.carrega = null;
+  n.x = jog.x + (jog.dir === 'lado' ? (jog.esquerda ? -14 : 14) : 0);
+  n.y = jog.y + (jog.dir === 'cima' ? -8 : jog.dir === 'baixo' ? 10 : 2);
+  n.dir = jog.dir; n.esquerda = jog.esquerda; n.andando = false; n.anim = 0; n.espera = 0.5;
+  pescadorNaArea(n, area.id);
+  const dentroDoCercado = area.id === 'jabutis' && n.x > CERCADO[0] && n.x < CERCADO[2] && n.y > CERCADO[1] && n.y < CERCADO[3];
+  // Com a missão em andamento ele fica imóvel, esperando ela voltar. Fora disso, volta andando para a área dele.
+  if (historia.missaoJabutis === 'aceita' && !historia.bussola) { n.parado = true; return; }
+  n.parado = false;
+  if (!dentroDoCercado) voltarParaOCercado(n, area.id);
+}
+// ---- Volta do Robson para a área dele (andando de verdade, atravessando as áreas; não se encolhe no caminho)
+const jabutisVoltando = [];
+// Caminho de volta ao cercado a partir de uma área. Onde não há caminho conhecido (entrada, bastidores, deck),
+// ele sai de cena e reaparece no cercado — o jogador não acompanha o trajeto nessas áreas.
+function rotaAteOCercado(id) {
+  if (id === 'jabutis' || id === 'praca') return gemeoRota(id, 'jabutis');
+  if (GEMEO_CAMINHO[id + '>praca']) return gemeoRota(id, 'jabutis');
+  return null;
+}
+function voltarParaOCercado(n, idArea) {
+  n.parado = false; n.escondido = 0; n.abrigado = false; n.indoAbrigo = 0;
+  n.area = idArea; n.livres = []; n.vel = 18; n.contorna = 0; n.preso = 0; n.ptAtual = null;
+  const rota = rotaAteOCercado(idArea);
+  n.voltando = rota && rota.length ? rota : [{ atalho: true }];
+  n.perna = 0; n.ponto = 0;
+  if (!jabutisVoltando.includes(n)) jabutisVoltando.push(n);
+}
+function soltarJabutiDevolvido(n) {                        // a Viajante tira o jabuti da mochila e põe no chão
+  const v = VIAJANTE_NPC;
+  n.x = (VIAJ.bolsa ? VIAJ.bolsa[0] : v.x) + 18; n.y = (VIAJ.bolsa ? VIAJ.bolsa[1] : v.y) + 4; n.dir = 'lado'; n.esquerda = false;
+  pescadorNaArea(n, VIAJ.area);
+  voltarParaOCercado(n, VIAJ.area);
+}
+function rotinaJabutisVoltando(dt) {
+  for (let i = jabutisVoltando.length - 1; i >= 0; i--) {
+    const n = jabutisVoltando[i];
+    const perna = n.voltando && n.voltando[n.perna];
+    if (!perna) {                                          // chegou: volta a viver no cercado
+      jabutisVoltando.splice(i, 1); n.voltando = null; n.vel = 6; n.andando = false;
+      n.alvo = [CERCADO[0] + Math.random() * (CERCADO[2] - CERCADO[0]), CERCADO[1] + Math.random() * (CERCADO[3] - CERCADO[1])];
+      n.espera = 0.5 + Math.random();
+      if (!AREAS.jabutis.npcs.includes(n)) { pescadorNaArea(n, 'jabutis'); n.x = 458; n.y = 222; n.area = 'jabutis'; }
+      continue;
+    }
+    if (perna.atalho) { pescadorNaArea(n, 'jabutis'); n.area = 'jabutis'; n.x = 458; n.y = 222; n.perna++; n.ponto = 0; continue; }
+    if (perna.troca || perna.aparece) { const id = perna.troca || perna.aparece; pescadorNaArea(n, id); n.area = id; n.x = perna.em[0]; n.y = perna.em[1]; n.perna++; n.ponto = 0; continue; }
+    const pt = perna.pts[n.ponto];
+    if (!pt) { n.perna++; n.ponto = 0; continue; }
+    if (gemeoAnda(n, pt, dt)) n.ponto++;
+  }
+}
+// ---- Pôr o Robson na mochila: 3 segundos. Dá certo só se a distração durar até o fim.
+function porNaMochila() {
+  const n = jog.carrega; if (!n) return;
+  const alvo = VIAJ.bolsa, tinha = atencaoAtiva();
+  jog.carrega = null;
+  const de = [jog.x, jog.y];
+  const ac = { t: 0, fim: false };
+  ac.passo = dt => {
+    ac.t += dt; jog.x = de[0]; jog.y = de[1];
+    viraPara(jog, alvo[0] - jog.x, alvo[1] - jog.y);
+    if (ac.t >= MOCHILA_DUR) { ac.fim = true; terminarMochila(n, tinha && atencaoAtiva()); }
+  };
+  ac.desenhar = () => {
+    const k = clamp01(ac.t / MOCHILA_DUR);
+    desenharPessoa(SPR_CARREGA[jog.dir][0], Math.round(jog.x), Math.round(jog.y), jog.dir === 'lado' && jog.esquerda, LALAI_OX, LALAI_OY, 6);
+    if (k < 0.8) { // o jabuti desce da mão dela para dentro da mochila
+      const jx = Math.round(jog.x + (alvo[0] - jog.x) * k), jy = Math.round(jog.y - 14 + (alvo[1] - 6 - (jog.y - 14)) * k);
+      const im = SPR_JABUTI.baixo[0]; ctx.drawImage(im, jx - 14, jy - 21);
+    }
+  };
+  jog.acao = ac; jog.uso = null; jog.andando = false;
+}
+function terminarMochila(n, deuCerto) {
+  if (deuCerto) { acharBussola(n); return; }
+  // Ela percebe (falas do usuário): vira para a Lalai, tira o Robson, põe no chão e ele volta andando sozinho
+  VIAJ.atencao = null; VIAJ.pendente = null; VIAJ.exclamou = relogio; VIAJ.reagindo = 99;
+  const v = VIAJANTE_NPC;
+  DialogoCirco.iniciar([
+    { acao: () => { viraPara(v, jog.x - v.x, jog.y - v.y); viraPara(jog, v.x - jog.x, v.y - jog.y); } },
+    { espera: 0.3 },
+    { fala: 'viajante', texto: 'Ei! O que você está fazendo com a minha bolsa?!' },
+    { acao: () => { soltarJabutiDevolvido(n); } },                       // tira o Robson e põe no chão
+    { espera: 0.5 },
+    { fala: 'viajante', texto: 'De onde saiu esse pequeno sujeito? Aqui não é lugar para você ficar!' },
+    { espera: 0.4 },                                                      // ele começa a caminhar de volta
+    { fala: 'viajante', texto: 'E você, mocinha, tenha mais cuidado com os pertences dos outros!' }
+  ], {
+    posicao: posicaoDe, outro: quem => quem === 'viajante' ? 'lalai' : 'viajante', quemResponde: 'lalai',
+    aoTerminar: () => { VIAJ.reagindo = 0; VIAJ.devolver = null; saidaEspera = 0.3; }
+  });
+}
+function acharBussola(n) {
+  historia.bussola = true;
+  mostraBussola = { t: 0 };                                 // animação de descoberta, acima da Lalai
+  pescadorNaArea(n, null); n.parado = false; n.voltando = null;   // o Robson fica na mochila (fim do experimento)
+  const i = jabutisVoltando.indexOf(n); if (i >= 0) jabutisVoltando.splice(i, 1);
+  Objetivos.adicionarObjeto({ id: 'bussola', nome: 'Bússola mecânica', img: imgBussola });
+  Objetivos.concluir('tarefa'); Objetivos.concluir('seguir');
+  Objetivos.definir({ id: 'contar', texto: 'Volte e conte ao Bobinsky o que aconteceu',
+    detalhe: () => 'Ele fica na área dos jabutis de manhã.' });
+}
+// Bússola desenhada aqui mesmo (não existe imagem no projeto): caixa dourada, mostrador escuro e agulha vermelha
+const bussolaSprite = (() => {
+  const c = mk(16, 16, g => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const dx = x - 7.5, dy = y - 8.5, d = Math.hypot(dx, dy);
+      if (d > 7) continue;
+      g.fillStyle = d > 6 ? '#8a6a1e' : d > 5 ? '#e8b43c' : d > 4.2 ? '#f6d57a' : '#1c1a26';
+      g.fillRect(x, y, 1, 1);
+    }
+    g.fillStyle = '#b8323a'; g.fillRect(7, 5, 1, 4); g.fillRect(8, 6, 1, 3);
+    g.fillStyle = '#f0e0b0'; g.fillRect(7, 9, 1, 3); g.fillRect(6, 9, 1, 2);
+    g.fillStyle = '#e8b43c'; g.fillRect(6, 0, 4, 2); g.fillRect(7, 2, 2, 1);
+  });
+  return contorno(c, C.out);
+})();
+const imgBussola = bussolaSprite.toDataURL();
+let mostraBussola = null;   // animação de descoberta: a bússola sobe acima da Lalai com brilhos
+// ---- Objetos e Objetivos (objetivos.js) — PROTÓTIPO; os TEXTOS dos objetivos são PROPOSTA minha.
+// Os objetivos ficam sempre na tela, resumidos, e mudam conforme a Lalai explora e descobre coisas. Ela conhece
+// o gêmeo como "Bobinsky", então é esse o nome que aparece.
+Objetivos.montar(document.querySelector('.stage'));
+Objetivos.adicionarObjeto({ id: 'ingresso', nome: 'Ingresso do circo', img: '../../assets/images/ticket.png' }); // ganho do Vigia na floresta
+const ehManha = () => tempo.hora >= 7 && tempo.hora < 12;
+// Objetivos que nascem ao CHEGAR numa área (cada um só aparece uma vez). Ao conhecer o Bobinsky, o objetivo da
+// área dos jabutis passa a ser a conversa com ele; fora da manhã, o detalhe lembra o horário dele.
+const OBJ_AREA = {
+  jabutis: () => ({ id: 'bobinsky', texto: 'Fale com o Bobinsky',
+    detalhe: () => historia.encontroGemeo
+      ? (ehManha() ? 'Ele está aqui, com os jabutis.' : 'Ele só fica na área dos jabutis de manhã.')
+      : (ehManha() ? 'O homem de cartola está aqui, com os jabutis.' : 'Tem um homem de cartola que cuida dos jabutis. Ele só aparece de manhã.') }),
+  deck: () => ({ id: 'deck', tipo: 'opcional', texto: 'Converse com o pescador', detalhe: 'Ele passa o dia pescando no deck e sobe para a fogueira ao entardecer.' }),
+  tendas: () => ({ id: 'tendas', tipo: 'opcional', texto: 'Conheça as tendas dos habitantes', detalhe: 'Quatro tendas em volta de uma fogueira. Alguém mora em cada uma.' })
+};
+const areasVistas = {};
+function objetivosDaArea(id) {
+  if (areasVistas[id]) return;
+  areasVistas[id] = true;
+  const f = OBJ_AREA[id]; if (f) Objetivos.definir(f());
+}
+Objetivos.definir({ id: 'explorar', texto: 'Explore o circo', detalhe: 'O Vigia disse que aqui haveria um caminho e respostas.' });
+function gemeoConversaPerto() {
+  const G = GEMEO_NPC;
+  if (DialogoCirco.ativo() || area.id !== 'jabutis' || G.area !== 'jabutis') return null;
+  if (G.atividade !== 'jabutis' || G.rota || G.estado === 'sentado') return null;
+  if (Math.hypot(jog.x - G.x, jog.y - G.y) > 30) return null;
+  if (!historia.encontroGemeo) return { acao: iniciarEncontroGemeo, cx: G.x, fy: G.y };
+  if (historia.missaoJabutis === 'recusada') return { acao: voltarAoGemeo, cx: G.x, fy: G.y };
+  if (historia.bussola && !historia.contou) return { acao: contarAoGemeo, cx: G.x, fy: G.y };
+  return null;
+}
+// Volta ao gêmeo depois de achar a bússola: o resultado do "experimento", a surpresa dele, a entrada do Bobinsky
+// verdadeiro e a explicação da bússola (texto do usuário, 2026-12-04). O gêmeo NÃO conhece a bússola.
+function contarAoGemeo() {
+  const G = GEMEO_NPC;
+  G.conversa = true; G.andando = false; G.estado = 'parado'; G.pose = null; G.gesto = null; G.espera = 2; G.alvo = null;
+  jog.andando = false; jog.uso = null;
+  const olha = (a, b) => viraPara(a, b.x - a.x, b.y - a.y);
+  // O Bobinsky verdadeiro entra andando pela abertura do cercado, do lado leste
+  const entraBobinsky = () => {
+    BOBINSKY_NPC = { tipo: 'bobinsky', x: 540, y: 222, sprites: SPR_BOBINSKY, olhaJogadora: false, dir: 'lado', esquerda: true,
+      andando: true, anim: 0, ox: GEMEO_OX + 1, oy: GEMEO_OY + 1, rx: 8, vel: 34, area: 'jabutis', livres: [], hw: 7,
+      caminho: [[460, 222], [440, 268]], passo: 0 };
+    AREAS.jabutis.npcs.push(BOBINSKY_NPC);
+  };
+  const andaBobinsky = () => {                              // chamado a cada quadro até ele chegar
+    const b = BOBINSKY_NPC; if (!b || !b.caminho) return true;
+    const pt = b.caminho[b.passo];
+    if (!pt) { b.caminho = null; b.andando = false; olha(b, jog); return true; }
+    if (gemeoAnda(b, pt, 1 / 60)) b.passo++;
+    return false;
+  };
+  DialogoCirco.iniciar([
+    { acao: () => { olha(G, jog); olha(jog, G); } },
+    { espera: 0.3 },
+    { fala: 'lalai', texto: 'Bobinsky! Acho que consegui fazer o experimento!' },
+    { fala: 'gemeo', texto: 'Magnífico! E então? O que aconteceu com nosso pequeno explorador?' },
+    { fala: 'lalai', texto: 'Eu consegui colocar um dos Robsons na bolsa dela. Mas encontrei uma coisa lá dentro...' },
+    { acao: () => { mostraBussola = { t: 0, segura: true }; } },         // Lalai mostra a bússola
+    { espera: 0.8 },
+    { fala: 'lalai', texto: 'Você sabe o que é?' },
+    { espera: 0.8 },                                                      // ele observa, surpreso de verdade
+    { fala: 'gemeo', texto: 'Mas... mas o que é isso?' },
+    // --- entrada do Bobinsky verdadeiro
+    { acao: entraBobinsky },
+    { fala: 'bobinsky', texto: 'O que está aprontando desta vez?' },
+    { ate: andaBobinsky },
+    { acao: () => { olha(G, BOBINSKY_NPC); olha(jog, BOBINSKY_NPC); } },
+    { fala: 'gemeo', texto: 'Ah! Meu irmão! Que surpresa agradável!' },
+    { fala: 'bobinsky', texto: 'Não tente mudar de assunto. Estou vendo que voltou a se passar por mim!' },
+    { acao: () => { olha(jog, G); } }, { espera: 0.5 }, { acao: () => { olha(jog, BOBINSKY_NPC); } },  // ela olha de um para o outro
+    { fala: 'lalai', texto: 'Espera... Vocês são...?' },
+    { fala: 'bobinsky', texto: 'Ah! Perdoe-me. Acho que devemos começar pelas apresentações. Eu sou o verdadeiro Bobinsky.' },
+    { acao: () => { olha(BOBINSKY_NPC, G); } },
+    { fala: 'bobinsky', texto: 'E este é meu irmão gêmeo. Pelo visto, ele resolveu se divertir um pouco às suas custas.' },
+    { acao: () => Objetivos.descoberta({ id: 'gemeo', texto: 'Bobinsky tem um irmão gêmeo que se passa por ele.' }) },
+    { fala: 'gemeo', texto: 'Não seja tão severo! Foi apenas uma experiência científica!' },
+    { fala: 'bobinsky', texto: 'Experiência científica? Sei muito bem como são as suas experiências...' },
+    { acao: () => { olha(BOBINSKY_NPC, jog); } },                        // volta a atenção para a bússola
+    { fala: 'bobinsky', texto: 'O que é isso nas suas mãos?' },
+    { fala: 'bobinsky', texto: 'Você encontrou uma bússola de fendas?' },
+    // --- explicação da bússola
+    { fala: 'bobinsky', texto: 'Este não é um instrumento comum. Essa bússola é capaz de apontar para as fendas que conectam os diferentes mundos.' },
+    { fala: 'bobinsky', texto: 'Ela poderá ajudá-la a encontrar caminhos entre os territórios e, quem sabe, descobrir uma maneira de voltar para casa.' },
+    { acao: () => Objetivos.descoberta({ id: 'bussola', texto: 'A bússola aponta para as fendas entre os mundos.' }) },
+    { fala: 'lalai', texto: 'Então ela pode me mostrar o caminho?' },
+    { fala: 'bobinsky', texto: 'Exatamente! Mas tenha cuidado. A bússola indica onde estão as fendas, não garante que todos os caminhos sejam seguros.' },
+    { espera: 0.6 },                                                      // ele observa o instrumento
+    { fala: 'bobinsky', texto: 'Parece que ela já está reagindo... Creio que está tentando indicar alguma coisa!' }
+  ], {
+    posicao: posicaoDe,
+    outro: quem => quem === 'lalai' ? 'gemeo' : 'lalai',
+    quemResponde: 'lalai',
+    aoTerminar: () => {
+      G.conversa = false; G.gesto = null; G.espera = 2; saidaEspera = 0.3;
+      historia.contou = true; mostraBussola = null;
+      if (BOBINSKY_NPC) { BOBINSKY_NPC.caminho = null; BOBINSKY_NPC.andando = false; BOBINSKY_NPC.olhaJogadora = true; }
+      Objetivos.concluir('contar');
+      Objetivos.definir({ id: 'fenda', texto: 'Siga a direção que a bússola aponta',
+        detalhe: 'Ela aponta para as fendas entre os mundos. Nem toda fenda é segura.' });
+    }
+  });
+}
+// Conversa de volta depois de recusar (texto do usuário, 2026-12-03). Pode se repetir quantas vezes ela quiser.
+function voltarAoGemeo() {
+  const G = GEMEO_NPC;
+  G.conversa = true; G.andando = false; G.estado = 'parado'; G.pose = null; G.gesto = null; G.espera = 2; G.alvo = null;
+  jog.andando = false; jog.uso = null;
+  const olha = (a, b) => viraPara(a, b.x - a.x, b.y - a.y);
+  let aceitou = false;
+  DialogoCirco.iniciar([
+    { acao: () => { olha(G, jog); olha(jog, G); } },
+    { espera: 0.3 },
+    { fala: 'gemeo', texto: 'Você voltou, que bom te ver! Está pronta para me ajudar agora?' },
+    { opcoes: [
+      { texto: 'Estou pronta!', acao: () => { aceitou = true; } },
+      { texto: 'Ainda quero explorar um pouco.', acao: () => { aceitou = false; } }
+    ] },
+    { se: () => !aceitou, fala: 'gemeo', texto: 'Certo, me procure depois, estou sempre por aqui de manhã.' },
+    ...passosDaMissao(G).map(p => ({ ...p, se: () => aceitou }))
+  ], {
+    posicao: quem => corte ? CORTE_BALAO : quem === 'gemeo' ? { x: G.x, topo: G.y - 46 } : quem === 'lalai' ? { x: jog.x, topo: jog.y - 32 } : null,
+    outro: quem => corte ? null : quem === 'gemeo' ? 'lalai' : 'gemeo',
+    quemResponde: 'lalai',
+    aoTerminar: () => {
+      G.conversa = false; G.gesto = null; G.espera = 2; saidaEspera = 0.3;
+      if (corte) { area = corte.areaAnterior; corte = null; }
+      if (aceitou) { comecarMissaoJabutis(); } else {
+        Objetivos.definir({ id: 'voltar', texto: 'Procure o Bobinsky quando estiver pronta',
+          detalhe: () => ehManha() ? 'Ele está na área dos jabutis agora.' : 'Ele fica na área dos jabutis de manhã.' });
+      }
+    }
+  });
+}
+function iniciarEncontroGemeo() {
+  const G = GEMEO_NPC;
+  let aceitou = false;
+  G.conversa = true; G.andando = false; G.estado = 'parado'; G.pose = null; G.gesto = null; G.espera = 2; G.alvo = null;
+  jog.andando = false; jog.uso = null;
+  const olha = (a, b) => viraPara(a, b.x - a.x, b.y - a.y);
+  // Os três jabutis mais perto da Lalai são "aquele", "aquele" e "o outro"
+  const jab = AREAS.jabutis.npcs.filter(n => n.tipo === 'jabuti').sort((p, q) => Math.hypot(p.x - jog.x, p.y - jog.y) - Math.hypot(q.x - jog.x, q.y - jog.y));
+  const J3 = [jab[0], jab[1] || jab[0], jab[2] || jab[1] || jab[0]];
+  const lalaiOlha = j => { jog.aponta = false; olha(jog, j); };
+  const lalaiAponta = j => { olha(jog, j); jog.aponta = true; };
+  const gesto = nome => { G.gesto = nome; if (!nome) olha(G, jog); };
+  const roteiro = [
+    { acao: () => { olha(G, jog); olha(jog, G); } },
+    { espera: 0.4 },
+    // Cena 1 — Apresentação
+    { fala: 'gemeo', texto: 'Ah! Uma visitante! Seja muito bem-vinda!' },
+    { acao: () => gesto('bracos') }, { espera: 1.2 }, { acao: () => gesto(null) },            // abre os braços
+    { fala: 'gemeo', texto: 'Imagino que ainda não tenhamos sido devidamente apresentados. Bobinsky, ao seu dispor!' },
+    { acao: () => gesto('reverencia') }, { espera: 1.2 }, { acao: () => gesto(null) },        // pequena reverência
+    { fala: 'gemeo', texto: 'E estes, naturalmente, são meus magníficos companheiros!' },
+    // Cena 2 — Conhecendo os Robsons
+    { acao: () => lalaiOlha(J3[0]) }, { espera: 1.0 },                                         // Lalai observa os jabutis
+    { opcoes: [{ texto: 'Como se chama aquele?', acao: () => lalaiAponta(J3[0]) }] },
+    { acao: () => { jog.aponta = false; } },
+    { fala: 'gemeo', texto: 'Robson.' },
+    { opcoes: [{ texto: 'E aquele?', acao: () => lalaiAponta(J3[1]) }] },                      // aponta para outro
+    { acao: () => { jog.aponta = false; } },
+    { fala: 'gemeo', texto: 'Robson.' },
+    { acao: () => lalaiOlha(J3[2]) }, { espera: 0.8 },                                         // olha para um terceiro
+    { opcoes: [{ texto: 'E o outro?' }] },
+    { fala: 'gemeo', texto: 'Robson.' },
+    { espera: 1.2 },                                                                           // completamente sério
+    { acao: () => olha(jog, G) },
+    { opcoes: [{ texto: '...Todos se chamam Robson?' }] },
+    { fala: 'gemeo', texto: 'Naturalmente!' },
+    // Cena 3 — Uma maneira de voltar para casa
+    { acao: () => olha(G, jog) }, { espera: 0.6 },                                             // volta a atenção para ela
+    { fala: 'gemeo', texto: 'Mas, não são apenas os meus magníficos companheiros que merecem atenção por aqui!' },
+    { espera: 1.4 },                                                                           // observa a Lalai
+    { fala: 'gemeo', texto: 'Sei que você está tentando encontrar o caminho de volta para casa.' },
+    { espera: 0.8 },                                                                           // pequena pausa
+    { fala: 'gemeo', texto: 'E, por acaso, acredito que conheço uma maneira de ajudá-la!' },
+    { fala: 'gemeo', texto: 'Não seria justo deixar uma visitante perdida por aí, seria?' },
+    { acao: () => gesto('bracos') }, { espera: 1.0 },                                          // gesto de grande segredo
+    { fala: 'gemeo', texto: 'Mas, para isso, precisarei de uma pequena ajuda sua...' },
+    { acao: () => gesto(null) },
+    // A escolha usa as mesmas duas falas aprovadas para a conversa de volta (o usuário não escreveu outras aqui)
+    { opcoes: [
+      { texto: 'Estou pronta!', acao: () => { aceitou = true; } },
+      { texto: 'Ainda quero explorar um pouco.', acao: () => { aceitou = false; } }
+    ] },
+    { se: () => !aceitou, fala: 'gemeo', texto: 'Certo, me procure depois, estou sempre por aqui de manhã.' },
+    ...passosDaMissao(G).map(p => ({ ...p, se: () => aceitou }))
+  ];
+  DialogoCirco.iniciar(roteiro, {
+    posicao: quem => corte ? CORTE_BALAO : quem === 'gemeo' ? { x: G.x, topo: G.y - 46 } : quem === 'lalai' ? { x: jog.x, topo: jog.y - 32 } : null,
+    outro: quem => corte ? null : quem === 'gemeo' ? 'lalai' : 'gemeo',
+    quemResponde: 'lalai',
+    aoTerminar: () => { G.conversa = false; G.gesto = null; G.espera = 2; jog.aponta = false;
+      if (corte) { area = corte.areaAnterior; corte = null; }
+      historia.encontroGemeo = true; saidaEspera = 0.3;
+      Objetivos.concluir('explorar'); Objetivos.concluir('bobinsky');
+      // descoberta vinda da própria conversa aprovada pelo usuário (a piada dos Robsons)
+      Objetivos.descoberta({ id: 'robsons', texto: 'Todos os jabutis do circo se chamam Robson.' });
+      if (aceitou) { comecarMissaoJabutis(); return; }
+      historia.missaoJabutis = 'recusada';
+      Objetivos.definir({ id: 'ajuda', texto: 'Descubra que ajuda o Bobinsky precisa',
+        detalhe: () => 'Ele disse que conhece uma maneira de você voltar para casa.' + (ehManha() ? '' : ' Procure-o de manhã, na área dos jabutis.') }); }
+  });
+}
 
 // ================================================================ luz (entardecer + lanternas)
 const brilho = mk(64, 64, g => {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,200,120,1)'); gr.addColorStop(0.4, 'rgba(255,160,80,0.45)'); gr.addColorStop(1, 'rgba(255,140,60,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
+// Luz fria: a do dia entrando por um furo no telhado ou por uma fresta, sem o amarelo do fogo
+const brilhoFrio = mk(64, 64, g => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(210,216,226,1)'); gr.addColorStop(0.4, 'rgba(164,174,190,0.42)'); gr.addColorStop(1, 'rgba(142,152,174,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
 });
 // ================================================================ tempo e clima
@@ -1694,6 +3422,7 @@ const LUZ_LONA = [
 AREAS.picadeiro.coberta = AREAS.bastidores.coberta = true; // debaixo da lona: sem chuva nem neve caindo
 AREAS.praca.topoChao = 0; // a praça não tem paliçada: o chão vai até o alto da tela
 const tempo = { hora: HORA_INICIAL, velocidade: 1, noite: 0 };
+gemeoColoca(GEMEO_NPC, GEMEO_HORA(tempo.hora)); // o Gêmeo começa onde a hora manda (dormindo, se for noite)
 // Clima: 'limpo', 'chuva' ou 'neve'. Muda sozinho de tempos em tempos (ou fica preso pelo painel de teste);
 // a intensidade sobe e desce devagar, e para trocar de chuva para neve passa antes pelo tempo limpo.
 const clima = { atual: 'limpo', alvo: 'limpo', intens: 0, molhado: 0, neveChao: 0, proximo: 90, fixo: null };
@@ -1723,7 +3452,8 @@ function ambienteAgora() {
   // Tempo fechado: o céu nublado puxa a cor para o cinza (com neve, um cinza claro) e as luzes aparecem mais
   const p = precip() * (area.coberta ? 0.4 : 1);
   if (p > 0) { const cinza = clima.atual === 'neve' ? [214, 220, 234] : [168, 174, 192]; cor = cor.map((v, j) => v + (Math.min(v, cinza[j]) - v) * 0.55 * p); }
-  return { tinta: `rgb(${cor[0] | 0},${cor[1] | 0},${cor[2] | 0})`, luzes: mix(l0, l1) + 0.15 * p, lampadas: mix(p0, p1) + 0.1 * p, vinheta: mix(v0, v1) + 0.1 * p, noite: mix(n0, n1) };
+  if (area.escuro) cor = cor.map(v => v * area.escuro); // áreas fechadas e sem luz própria (depósito)
+  return { tinta: `rgb(${cor[0] | 0},${cor[1] | 0},${cor[2] | 0})`, luzes: mix(l0, l1) + 0.15 * p, lampadas: mix(p0, p1) + 0.1 * p, vinheta: mix(v0, v1) + 0.1 * p + (area.vinhetaExtra || 0), noite: mix(n0, n1) };
 }
 // ---- Chuva, neve e o chão
 function desenharChuva(t, k) {
@@ -1868,7 +3598,7 @@ const sanefa = pintar(W, 22, (x, y) => { // bando franzido no alto, que desce ju
   if (rr < 10) return rr > 8.8 ? OUT : (i % 2 ? dk(GOLD, 0.8) : dk(RED, 0.6));
   return null;
 });
-function luz(x, y, r, a) { ctx.globalAlpha = a; ctx.drawImage(brilho, x - r, y - r, r * 2, r * 2); }
+function luz(x, y, r, a, frio) { ctx.globalAlpha = a; ctx.drawImage(frio ? brilhoFrio : brilho, x - r, y - r, r * 2, r * 2); }
 
 // ================================================================ jogadora, controles e troca de área
 const jog = { x: CHEGADA.lalai[0], y: CHEGADA.lalai[1], dir: 'cima', esquerda: false, anim: 0, andando: false };
@@ -1883,7 +3613,12 @@ const aviso = document.getElementById('saida');
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'h') { verColisoes = !verColisoes; return; }
+  if (k === 'escape' && Objetivos.expandido()) { Objetivos.recolher(); return; }
   if (k === 'e' || k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) usar(); return; }
+  if (DialogoCirco.escolhendo()) { // setas/WASD escolhem o ingresso: cima/baixo no conjunto, lados trocam de conjunto
+    const dir = { arrowup: 'cima', w: 'cima', arrowdown: 'baixo', s: 'baixo', arrowleft: 'esq', a: 'esq', arrowright: 'dir', d: 'dir' }[k];
+    if (dir) { e.preventDefault(); DialogoCirco.moverFocoDir(dir); return; }
+  }
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault();
   teclas[k] = true;
 });
@@ -1894,6 +3629,8 @@ const JOY_R = 24, JOY_DEAD = 6, JOY_DIAG = 0.38;
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0 };
 const posJogo = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
 canvas.addEventListener('pointerdown', e => {
+  if (Objetivos.expandido()) { Objetivos.recolher(); return; }
+  if (DialogoCirco.ativo()) { const [tx, ty] = posJogo(e); DialogoCirco.tocar(tx, ty); return; } // ingresso ou balão
   if (joy.id !== null) return;
   const [x, y] = posJogo(e); joy.id = e.pointerId; joy.ox = joy.x = x; joy.oy = joy.y = y; joy.dx = joy.dy = 0;
   try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1921,20 +3658,51 @@ function livre(x, y) {
   if (area.nivel && area.nivel(x, y) !== area.nivel(jog.x, jog.y) && !area.escada(x, y) && !area.escada(jog.x, jog.y)) return false;
   return true;
 }
+// O Robson que a Lalai carrega: encolhido no casco, como qualquer jabuti pego no colo — fica menor e não
+// esconde a Lalai. Vai na altura da barriga, apoiado nos braços dela.
+function desenharRobsonNoColo() {
+  const d = jog.dir, im = SPR_JABUTI_CASCO[d === 'cima' ? 'baixo' : d];
+  const ox = d === 'lado' ? (jog.esquerda ? -6 : 6) : 0, oy = -5;
+  const x = Math.round(jog.x + ox), y = Math.round(jog.y + oy);
+  if (d === 'lado' && jog.esquerda) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(im, -14, y - 21); ctx.restore(); }
+  else ctx.drawImage(im, x - 14, y - 21);
+}
 // ---- Coisas usáveis: sentar e subir (botão A / E / Espaço / Enter)
 // O lugar onde a jogadora estava em pé não muda: sentada, ela só é desenhada no assento; ao levantar, volta ali.
 function usoPerto() {
-  if (area.usoLivre) { const u = area.usoLivre(jog.x, jog.y); if (u) return u; }
+  const conversa = gemeoConversaPerto(); if (conversa) return conversa;
+  const m = missaoPerto(); if (m) return m;
+  const carregando = !!jog.carrega;                  // carregando o Robson ela não senta nem sobe em nada
+  // com o Robson no colo ela também não joga pedrinha nem esquenta as mãos: o A fica para o Robson
+  if (area.usoLivre && !carregando) { const u = area.usoLivre(jog.x, jog.y); if (u) return u; }
   let melhor = null, dMin = Infinity;
   for (const u of area.usaveis) {
+    if (carregando && !u.acao) continue;
     const [x0, y0, x1, y1] = u.zona;
     if (jog.x < x0 || jog.x > x1 || jog.y < y0 || jog.y > y1) continue;
     const d = Math.hypot(jog.x - u.cx, jog.y - u.fy);
     if (d < dMin) { dMin = d; melhor = u; }
   }
-  if (!melhor) return null;
+  if (!melhor) return carregando ? { acao: porNoChao, cx: jog.x, fy: jog.y } : null;
   const x = melhor.larg ? Math.max(melhor.cx - melhor.larg, Math.min(melhor.cx + melhor.larg, Math.round(jog.x))) : melhor.cx;
   return { ...melhor, cx: x };
+}
+// Interações da missão dos Robsons: pegar um jabuti, largar, e pôr na mochila da Viajante
+function missaoPerto() {
+  if (jog.carrega) {
+    // com o Robson no colo, o A é primeiro a mochila; o resto (acender o canhão, pular o aro...) continua valendo,
+    // e largar o Robson fica por último, quando não há mais nada ali — ver usoPerto()
+    if (historia.missaoJabutis === 'aceita' && !historia.bussola && VIAJ.area === area.id && VIAJ.bolsa && VIAJ.reagindo <= 0
+        && Math.hypot(jog.x - VIAJ.bolsa[0], jog.y - VIAJ.bolsa[1]) <= MOCHILA_PERTO) return { acao: porNaMochila, cx: VIAJ.bolsa[0], fy: VIAJ.bolsa[1] };
+    return null;
+  }
+  let melhor = null, dMin = 22;   // pega o Robson onde ele estiver (pode estar esperando no picadeiro)
+  for (const n of area.npcs) {
+    if (n.tipo !== 'jabuti' || n.voltando) continue;
+    const d = Math.hypot(jog.x - n.x, jog.y - n.y);
+    if (d < dMin) { dMin = d; melhor = n; }
+  }
+  return melhor ? { acao: () => pegarJabuti(melhor), cx: melhor.x, fy: melhor.y } : null;
 }
 // livre() para um ponto qualquer, sem empurrar bolas (usado para conferir onde a Lalai vai cair)
 function livreEm(x, y) {
@@ -1947,10 +3715,13 @@ function livreEm(x, y) {
   return !(area.nivel && area.nivel(x, y) !== area.nivel(jog.x, jog.y));
 }
 function usar() {
+  if (Objetivos.expandido()) { Objetivos.recolher(); return; }
+  if (DialogoCirco.ativo()) { DialogoCirco.avancar(); return; }
   if (chegada || troca || jog.acao) return;
   if (jog.uso) { jog.uso = null; return; }       // apertar de novo levanta
   const u = usoPerto(); if (!u) return;
   if (u.acao) { u.acao(); return; }
+  if (u.pose === 'em pe') distrair('pedestal', u.cx, u.fy, 3, 0.2); // subir no pedestal: distração curta
   jog.uso = u; jog.usoEspera = true;              // só levanta andando depois de soltar o direcional
   jog.andando = false; jog.anim = 0;
 }
@@ -1960,7 +3731,7 @@ if (btnA) btnA.addEventListener('pointerdown', e => { e.preventDefault(); e.stop
 const BOLA_VEL = 125, BOLA_ATRITO = 1.8, BOLA_QUIQUE = 0.55;
 function chutarBola(b) {
   const vx = jog.mx * BOLA_VEL, vy = jog.my * BOLA_VEL * 0.85; // no chão visto de cima, rola um pouco menos na vertical
-  if (Math.hypot(vx, vy) > Math.hypot(b.vx, b.vy)) { b.vx = vx; b.vy = vy; }
+  if (Math.hypot(vx, vy) > Math.hypot(b.vx, b.vy)) { b.vx = vx; b.vy = vy; distrair('bola', b.x, b.y, 4, 0); } // distração curta
 }
 function bolaLivre(b, x, y) {
   const L = area.limitesBola || area.limites;
@@ -2003,9 +3774,15 @@ function trocarPara(id, x, y, dir, esquerda) {
   if (esquerda !== undefined) jog.esquerda = esquerda;
   aviso.textContent = 'Área: ' + area.nome;
   saidaEspera = 0.3;
+  if (window.Objetivos) objetivosDaArea(id); // chegar numa área pode revelar um objetivo novo
+  if (historia.missaoJabutis === 'aceita' && VIAJ.chegou && id === VIAJ.area) Objetivos.concluir('seguir');
 }
 function atualizar(dt) {
   atualizarTempo(dt); // o relógio do circo anda sempre, até nas trocas de área
+  rotinaPescador(PESCADOR, dt); // a rotina dele também: ele atravessa as áreas com a jogadora em qualquer uma
+  rotinaGemeo(GEMEO_NPC, dt);   // idem para o Gêmeo (jabutis de manhã, passeio à tarde, picadeiro, tendas à noite)
+  if (historia.missaoJabutis === 'aceita' && !DialogoCirco.ativo()) atualizarViajante(VIAJANTE_NPC, dt);
+  rotinaJabutisVoltando(dt);    // Robsons soltos voltando para o cercado, atravessando as áreas
   if (troca) {
     troca.t += dt;
     if (troca.t >= troca.dur) {
@@ -2015,6 +3792,24 @@ function atualizar(dt) {
   }
   if (chegada) { atualizarChegada(dt); return; } // a chegada anda enquanto a tela clareia
   if (troca) { jog.andando = false; return; }    // na troca de área a jogadora não anda
+  if (Objetivos.expandido()) { // lendo os objetivos: a Lalai fica parada; o mundo segue
+    jog.andando = false; atualizarBolas(dt); atualizarPoeira(dt);
+    for (const n of area.npcs) if (n.tipo === 'jabuti') atualizarJabuti(n, dt);
+    return;
+  }
+  if (DialogoCirco.ativo()) { // conversa: a Lalai fica parada; os jabutis continuam vivendo
+    DialogoCirco.atualizar(dt); jog.andando = false;
+    atualizarCorte(dt);
+    atualizarBolas(dt); atualizarPoeira(dt);
+    for (const n of area.npcs) if (n.tipo === 'jabuti') atualizarJabuti(n, dt);
+    return;
+  }
+  if (jog.acao && jog.acao.passo) { // ação com roteiro próprio (ex.: pendurar no trapézio de treino)
+    jog.acao.passo(dt); jog.andando = false;
+    if (jog.acao.fim) { jog.acao = null; jog.alt = 0; saidaEspera = 0.2; }
+    atualizarBolas(dt); atualizarPoeira(dt);
+    return;
+  }
   if (jog.acao) { // pulo (ex.: através do aro): anda em arco do ponto de saída ao de chegada, sem controle
     const ac = jog.acao; ac.t += dt;
     const k = clamp01(ac.t / ac.dur);
@@ -2037,7 +3832,8 @@ function atualizar(dt) {
   jog.andando = m > 0;
   if (jog.andando) {
     jog.mx = vx / m; jog.my = vy / m; // direção do passo (usada para empurrar a bola)
-    const nx = vx / m * VEL * dt, ny = vy / m * VEL * dt; // mesma velocidade em reta e diagonal
+    const vel = VEL * (jog.carrega ? CARREGA_VEL : 1);   // com um Robson no colo ela anda bem mais devagar
+    const nx = vx / m * vel * dt, ny = vy / m * vel * dt; // mesma velocidade em reta e diagonal
     if (livre(jog.x + nx, jog.y)) jog.x += nx;
     if (livre(jog.x, jog.y + ny)) jog.y += ny;
     if (Math.abs(vy) > Math.abs(vx)) jog.dir = vy < 0 ? 'cima' : 'baixo';
@@ -2049,7 +3845,9 @@ function atualizar(dt) {
   // NPCs: jabutis passeiam, Gêmeo vive a vida dele, Vigia olha a jogadora
   for (const n of area.npcs) {
     if (n.tipo === 'jabuti') { atualizarJabuti(n, dt); continue; }
-    if (n.tipo === 'gemeo') { atualizarGemeo(n, dt); continue; }
+    if (n.tipo === 'gemeo') continue; // a rotina dele roda fora daqui (rotinaGemeo), em qualquer área
+    if (n.tipo === 'pescador') continue; // a rotina dele roda fora daqui, para andar mesmo sem a jogadora por perto
+    if (n.tipo === 'viajante' && historia.missaoJabutis === 'aceita') continue; // na missão ela tem rotina própria
     if (!n.olhaJogadora) continue;
     const dx = jog.x - n.x, dy = jog.y - n.y;
     if (Math.hypot(dx, dy) > 140) n.dir = 'baixo'; else viraPara(n, dx, dy);
@@ -2060,7 +3858,7 @@ function atualizar(dt) {
     const [x0, y0, x1, y1] = s.zona;
     if (jog.x < x0 || jog.x > x1 || jog.y < y0 || jog.y > y1) continue;
     if (s.destino) { // entrando ou saindo do picadeiro/bastidores, a troca é com a cortina do circo
-      const cortina = ['picadeiro', 'bastidores'].includes(s.destino) || ['picadeiro', 'bastidores'].includes(area.id);
+      const cortina = !s.semCortina && (['picadeiro', 'bastidores'].includes(s.destino) || ['picadeiro', 'bastidores'].includes(area.id));
       troca = { fase: 'saindo', t: 0, dur: cortina ? CORTINA_DUR : FADE, saida: s, cortina };
     }
     else { aviso.textContent = 'Saída para: ' + s.nome + ' (área ainda não construída).'; jog.x += s.volta[0]; jog.y += s.volta[1]; saidaEspera = 0.6; }
@@ -2106,9 +3904,12 @@ function desenhar(t) {
   desenharPoeira();
   // Objetos, personagens e jogadora ordenados pela base: quem está mais abaixo na tela fica na frente.
   const lista = area.objetos.slice();
-  for (const n of area.npcs) lista.push({ npc: n, base: n.y });
+  // n.ordem permite desenhar um NPC na frente do móvel em que ele senta, como já acontece com a jogadora
+  for (const n of area.npcs) lista.push({ npc: n, base: n.ordem !== undefined ? n.ordem : n.y });
   for (const b of area.bolas) lista.push({ bola: b, base: b.y });
-  lista.push({ jogadora: true, base: jog.uso ? jog.uso.ordem : jog.y });
+  if (VIAJ.bolsa && VIAJ.area === area.id) // a mochila pousada no chão, ao lado da Viajante
+    lista.push({ img: mochilaChao, x: Math.round(VIAJ.bolsa[0] - mochilaChao.width / 2), y: VIAJ.bolsa[1] - mochilaChao.height + 2, base: VIAJ.bolsa[1] });
+  if (!corte) lista.push({ jogadora: true, base: jog.uso ? jog.uso.ordem : jog.y }); // no corte de câmera ela não está em quadro
   lista.sort((p, q) => p.base - q.base);
   for (const o of lista) {
     if (o.draw) { o.draw(t); continue; } // objetos animados (ex.: chamas da fogueira)
@@ -2125,10 +3926,12 @@ function desenhar(t) {
       if (n.escondido > 0 || n.abrigado) img = SPR_JABUTI_CASCO[n.dir];
       else if (n.pose === 'sentada' && n.sprSent) img = n.sprSent[n.dir];
       else if (n.pose === 'maos' && n.sprMaos) img = n.sprMaos[n.dir] || n.sprites[n.dir][0];
+      else if (n.gesto && n.sprGesto && n.sprGesto[n.gesto]) img = n.sprGesto[n.gesto];
       else { const fr = !n.andando ? 0 : n.tipo === 'jabuti' ? Math.floor(n.anim * 3) % 2 : PASSOS[Math.floor(n.anim * 8) % 4]; img = n.sprites[n.dir][fr]; }
       desenharPessoa(img, Math.round(n.x), Math.round(n.y), n.dir === 'lado' && n.esquerda, n.ox || 12, n.oy || 37, n.rx || 7);
       continue;
     }
+    if (jog.acao && jog.acao.desenhar) { jog.acao.desenhar(t); continue; }
     if (jog.acao) { // no ar: a sombra fica no chão e encolhe com a altura
       const x = Math.round(jog.x), y = Math.round(jog.y), h = Math.round(jog.alt || 0);
       ctx.fillStyle = 'rgba(20,8,10,0.4)'; ctx.beginPath(); ctx.ellipse(x, y, 6 - h * 0.2, 2 - h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
@@ -2143,7 +3946,9 @@ function desenhar(t) {
       else ctx.drawImage(img, x - LALAI_OX, y - LALAI_OY);
       continue;
     }
+    if (jog.carrega && jog.dir === 'cima') desenharRobsonNoColo();   // de costas, o jabuti fica atrás dela
     desenharPessoa(spriteJogadoraAgora(), Math.round(jog.x), Math.round(jog.y), jog.dir === 'lado' && jog.esquerda, LALAI_OX, LALAI_OY, 6);
+    if (jog.carrega && jog.dir !== 'cima') desenharRobsonNoColo();
   }
   ctx.drawImage(area.alto, 0, 0);
   desenharBandeiras(t);
@@ -2151,14 +3956,14 @@ function desenhar(t) {
   if (area.efeitos) area.efeitos(t); // faíscas, fumacinha etc.
   if (!area.coberta && clima.atual === 'chuva' && clima.intens > 0) desenharChuva(t, clima.intens);
   if (!area.coberta && clima.atual === 'neve' && clima.intens > 0) desenharNeve(t, clima.intens);
-  desenharHalito(t);
+  if (!corte) desenharHalito(t);
   // Luz da hora (ambienteAgora): a cor da hora multiplicada sobre a cena; lanternas, lampadinhas e o fogo somam
   // brilho por cima, fraquinho de dia e forte à noite, sem piscar.
   ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = amb.tinta; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true;
   for (const l of area.luzes) luz(l.x, l.y, l.r, l.a * amb.luzes);
   for (const [x, y, s] of area.lampadas) { const c = s ? 0.5 * s : 0; luz(x + c, y + c, 6, amb.lampadas); }
-  if (area.luzDinamica) for (const [x, y, r, a2] of area.luzDinamica(t)) luz(x, y, r, a2 * amb.luzes);
+  if (area.luzDinamica) for (const [x, y, r, a2, frio] of area.luzDinamica(t)) luz(x, y, r, a2 * amb.luzes, frio);
   ctx.imageSmoothingEnabled = false; ctx.globalAlpha = amb.vinheta;
   ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(vinheta, 0, 0); ctx.globalAlpha = 1;
@@ -2181,7 +3986,28 @@ function desenhar(t) {
     const k = clamp01(troca.t / troca.dur);
     ctx.globalAlpha = troca.fase === 'saindo' ? k : 1 - k; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
   }
-  if (!troca && !chegada && !jog.uso && !jog.acao && relogio - (jog.arremesso || -9) > 1 && usoPerto()) { // balãozinho "A" quando dá para usar algo ali
+  const escuro = corteEscuro();
+  if (escuro > 0) { ctx.globalAlpha = escuro; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  if (mostraBussola) { // descoberta: a bússola sobe acima da Lalai, com brilhos
+    mostraBussola.t += 1 / 60;
+    const k = mostraBussola.segura ? 1 : clamp01(mostraBussola.t / 0.5);
+    const bx = Math.round(jog.x), by = Math.round(jog.y) - 38 - Math.round(k * 6) + (mostraBussola.segura ? Math.round(Math.sin(relogio * 2.5)) : 0);
+    for (let i = 0; i < 4; i++) {  // estrelinhas em volta
+      const a = relogio * 1.6 + i * 1.57, r = 11 + Math.sin(relogio * 3 + i) * 2;
+      const sx = Math.round(bx + Math.cos(a) * r), sy = Math.round(by + Math.sin(a) * r * 0.7);
+      ctx.fillStyle = '#ffe08a'; ctx.fillRect(sx, sy, 1, 1); ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3);
+    }
+    ctx.drawImage(bussolaSprite, bx - 9, by - 9);
+    if (!mostraBussola.segura && mostraBussola.t > 2.4) mostraBussola = null;
+  }
+  if (VIAJ.exclamou && relogio - VIAJ.exclamou < 1.8 && VIAJ.area === area.id) { // "!" quando ela percebe o Robson
+    const v = VIAJANTE_NPC, bx = Math.round(v.x), by = Math.round(v.y) - 54;
+    ctx.fillStyle = '#24121a'; ctx.fillRect(bx - 5, by - 1, 11, 9); ctx.fillRect(bx - 6, by, 13, 7); ctx.fillRect(bx - 1, by + 8, 3, 2);
+    ctx.fillStyle = '#f0e0b0'; ctx.fillRect(bx - 4, by, 9, 7); ctx.fillRect(bx - 5, by + 1, 11, 5); ctx.fillRect(bx, by + 7, 1, 2);
+    escrever(ctx, '!', bx - 1, by + 1, '#b8323a');
+  }
+  DialogoCirco.desenhar(ctx, W, H); // ingressos de resposta e balões de fala por cima da cena (fora da luz da hora, como o balãozinho A)
+  if (!troca && !chegada && !jog.uso && !jog.acao && !DialogoCirco.ativo() && relogio - (jog.arremesso || -9) > 1 && usoPerto()) { // balãozinho "A" quando dá para usar algo ali
     const bx = Math.round(jog.x), by = Math.round(jog.y) - 44 + (Math.sin(t * 4) > 0 ? 0 : 1);
     ctx.fillStyle = '#24121a'; ctx.fillRect(bx - 5, by - 1, 11, 9); ctx.fillRect(bx - 6, by, 13, 7); ctx.fillRect(bx - 1, by + 8, 3, 2);
     ctx.fillStyle = '#f0e0b0'; ctx.fillRect(bx - 4, by, 9, 7); ctx.fillRect(bx - 5, by + 1, 11, 5); ctx.fillRect(bx, by + 7, 1, 2);
@@ -2228,8 +4054,64 @@ window.__circo = () => {
     bolas: area.bolas.map(b => [Math.round(b.x), Math.round(b.y)]),
     hora: tempo.hora, clima: clima.atual, pegadas: pegadas.length, pedras: pedrasLago.map(p => [Math.round(p.x1), Math.round(p.y1)]), intens: clima.intens, molhado: clima.molhado, neveChao: clima.neveChao,
     uso: jog.uso ? jog.uso.pose + ':' + jog.uso.dir + (jog.uso.esquerda ? '-esq' : '') + '@' + Math.round(jog.uso.cx) + ',' + Math.round(jog.uso.fy) : null, podeUsar: !!usoPerto(),
-    jabutis: AREAS.jabutis.npcs.map(n => [Math.round(n.x), Math.round(n.y), n.dir + (n.dir === 'lado' && n.esquerda ? '-esq' : ''), n.escondido > 0 ? 'escondido' : n.andando ? 'andando' : 'parado']), pulando: !!jog.acao, cortina: !!(troca && troca.cortina) };
+    jabutis: AREAS.jabutis.npcs.map(n => [Math.round(n.x), Math.round(n.y), n.dir + (n.dir === 'lado' && n.esquerda ? '-esq' : ''), n.escondido > 0 ? 'escondido' : n.andando ? 'andando' : 'parado']), pulando: !!jog.acao, cortina: !!(troca && troca.cortina),
+    gemeo: (() => { const g = GEMEO_NPC, naArea = g.area === null ? true : AREAS[g.area] && AREAS[g.area].npcs.includes(g);
+      return { estado: g.estado, pose: g.pose || 'em pe', x: Math.round(g.x), y: Math.round(g.y), preso: Math.round((g.preso || 0) * 10) / 10,
+        alvo: g.alvo ? g.alvo.acao + '@' + g.alvo.x + ',' + g.alvo.y : null, area: g.area === null ? 'dormindo' : naArea ? g.area : '?', atividade: g.atividade,
+        viajando: !!g.rota, conversa: !!g.conversa, gesto: g.gesto, dir: g.dir + (g.dir === 'lado' && g.esquerda ? '-esq' : '') }; })(),
+    dialogo: DialogoCirco.estado(), encontroGemeo: historia.encontroGemeo, missaoJabutis: historia.missaoJabutis, corte: corte ? corte.fase + ':' + area.id : null,
+    viajante: { x: Math.round(VIAJANTE_NPC.x), y: Math.round(VIAJANTE_NPC.y), andando: !!VIAJANTE_NPC.andando, dir: VIAJANTE_NPC.dir,
+      area: VIAJ.area, chegou: VIAJ.chegou, andandoRota: !!VIAJ.rota, bolsa: VIAJ.bolsa ? VIAJ.bolsa.slice() : null, atencao: atencaoAtiva() ? VIAJ.atencao.id : null,
+      resta: atencaoAtiva() ? Math.round((VIAJ.atencao.ate - relogio) * 10) / 10 : 0, reagindo: VIAJ.reagindo > 0 },
+    carrega: !!jog.carrega, bussola: historia.bussola, contou: historia.contou, bobinsky: !!BOBINSKY_NPC,
+    jabutisVoltando: jabutisVoltando.length,
+    jabutisParados: Object.values(AREAS).reduce((s, a) => s + a.npcs.filter(n => n.tipo === 'jabuti' && n.parado).length, 0), hud: Objetivos.estado(), lalaiDir: jog.dir + (jog.dir === 'lado' && jog.esquerda ? '-esq' : ''), aponta: !!jog.aponta,
+    pescador: { local: PESCADOR.local, fase: PESCADOR.fase, viajando: !!PESCADOR.viagem,
+      x: Math.round(PESCADOR.x), y: Math.round(PESCADOR.y),
+      area: (Object.entries(AREAS).find(([, a]) => a.npcs.includes(PESCADOR)) || ['dentro da tenda'])[0] } };
 };
+// =================================================================================================
+// ACESSO TEMPORÁRIO DE DESENVOLVIMENTO — REMOVER ESTE BLOCO INTEIRO ANTES DE PUBLICAR O JOGO
+// =================================================================================================
+// O depósito não tem entrada no mapa e não deve ter: a Lalai só chega lá quando a menina a levar, e
+// essa cena ainda não existe. Isto aqui serve apenas para avaliar o cenário enquanto ele é feito.
+// NÃO é lógica narrativa: não marca progresso, não fala com NPC nenhum, não mexe no save e não deixa
+// rastro no estado do jogo — só teleporta e desteleporta. Apagar deste comentário até o fim do bloco
+// remove o atalho, o botão e todo o resto de uma vez.
+//   Ctrl+Alt+D — entra no depósito; aperte de novo para voltar exatamente de onde saiu.
+//   Botão "Depósito (teste)" no painel de testes — o mesmo, para tablet, que não tem teclado.
+{
+  let origem = null, botaoDeposito = null;
+  const alternarDeposito = () => {
+    chegada = null; troca = null;
+    if (area.id === 'deposito') {
+      const o = origem || { id: 'bastidores', x: 320, y: 220, dir: 'baixo', esquerda: false };
+      origem = null;
+      trocarPara(o.id, o.x, o.y, o.dir, o.esquerda);
+    } else {
+      origem = { id: area.id, x: jog.x, y: jog.y, dir: jog.dir, esquerda: jog.esquerda };
+      trocarPara('deposito', 320, 330, 'cima', false);
+    }
+    aviso.textContent = 'Área: ' + area.nome + ' (atalho de desenvolvimento)';
+    if (botaoDeposito) botaoDeposito.classList.toggle('ativo', area.id === 'deposito');
+  };
+  addEventListener('keydown', e => {
+    if (!e.ctrlKey || !e.altKey || e.code !== 'KeyD') return;
+    e.preventDefault(); teclas.d = false; // o D também é "andar para a direita": não deixar grudado
+    if (!e.repeat) alternarDeposito();
+  });
+  const painel = document.querySelector('.tempo');
+  if (painel) {
+    const grupo = document.createElement('span'); grupo.className = 'grupo';
+    botaoDeposito = document.createElement('button'); botaoDeposito.type = 'button';
+    botaoDeposito.textContent = 'Depósito (teste)';
+    botaoDeposito.title = 'Acesso temporário de desenvolvimento (Ctrl+Alt+D) — o cenário não tem entrada no jogo';
+    botaoDeposito.addEventListener('click', alternarDeposito);
+    grupo.append('Cenário em obras: ', botaoDeposito); painel.appendChild(grupo);
+  }
+}
+// ============================= fim do acesso temporário de desenvolvimento =======================
+
 // Só existe se o teste definir window.__testeCirco antes de carregar
 if (window.__testeCirco === true) {
   window.__circoTeleporte = (x, y) => { chegada = null; jog.x = x; jog.y = y; jog.uso = null; saidaEspera = 0; };
@@ -2239,5 +4121,10 @@ if (window.__testeCirco === true) {
     clima.molhado = tipo === 'chuva' ? (chao || 0) : 0; clima.neveChao = tipo === 'neve' ? (chao || 0) : 0;
   };
   window.__circoArea = (id, x, y) => { chegada = null; troca = null; trocarPara(id, x, y); saidaEspera = 0; };
+  window.__circoHistoria = muda => Object.assign(historia, muda); // pular etapas da história nos testes
+  window.__circoGemeo = (atividade, x, y, areaPasseio, fica) => { // fica: no passeio, não troca de área (teste)
+    gemeoColoca(GEMEO_NPC, atividade, areaPasseio); if (x !== undefined && x !== null) { GEMEO_NPC.x = x; GEMEO_NPC.y = y; }
+    if (fica) GEMEO_NPC.passeioT = 1e9;
+  };
 }
 })();

@@ -61,22 +61,28 @@ window.LalaiTopDown = (function () {
         R(-4, -27 + drop, 8, 3, P.hair); R(-1, -24 + drop, 5, 7, P.skin);
         R(-5, -25 + drop, 5, 13, P.hair); R(-1, -24 + drop, 5, 1, P.hair);
         R(2, -21 + drop, 1, 2, P.eye); R(4, -20 + drop, 1, 1, P.skin);
+      } else if (dir === 'cima') {
+        // De costas, as pernas se projetam para a FRENTE e ficam fora de vista: o que aparece é o
+        // quadril apoiado no assento. A calça é um bloco reto, com a mesma largura da barriga, e o
+        // móvel é desenhado ANTES dela (ver a ordem em uso(), no circo.js) para a calça ficar em cima
+        // da madeira. As mãos ficam uma linha acima do quadril, apoiadas no assento.
+        R(-4, -7, 8, 4, P.jeans); R(-4, -7, 8, 1, P.stripe); R(-4, -4, 8, 1, P.jeansD);
+        R(-5, -15, 10, 5, P.coat); R(-4, -10, 8, 3, P.coat); R(-4, -8, 8, 1, P.coatD);
+        R(-7, -15, 2, 6, P.coat); R(-7, -9, 2, 1, P.stripe); R(-7, -8, 2, 2, P.skin);
+        R(5, -15, 2, 6, P.coat);  R(5, -9, 2, 1, P.stripe);  R(5, -8, 2, 2, P.skin);
+        R(-5, -26, 10, 10, P.hair); R(-6, -23, 12, 10, P.hair);
+        R(-5, -13, 10, 2, P.hairD); R(-3, -25, 6, 1, P.hairD);
       } else {
         R(-4, -5, 3, 3, P.jeans); R(-4, -2, 3, 2, P.boot); R(-4, -1, 3, 1, P.bootD);
         R(1, -5, 3, 3, P.jeans);  R(1, -2, 3, 2, P.boot);  R(1, -1, 3, 1, P.bootD);
         R(-7, -15 + drop, 2, 5, P.coat); R(-7, -12 + drop, 2, 1, P.stripe); R(-7, -10 + drop, 2, 1, P.skin);
         R(5, -15 + drop, 2, 5, P.coat);  R(5, -12 + drop, 2, 1, P.stripe); R(5, -10 + drop, 2, 1, P.skin);
         R(-5, -16 + drop, 10, 8, P.coat); R(-5, -9 + drop, 10, 1, P.coatD);
-        if (dir === 'baixo') {
-          R(0, -16 + drop, 1, 7, P.coatD);
-          R(-4, -24 + drop, 8, 7, P.skin);
-          R(-5, -27 + drop, 10, 3, P.hair); R(-4, -24 + drop, 8, 1, P.hair);
-          R(-6, -25 + drop, 2, 12, P.hair); R(4, -25 + drop, 2, 12, P.hair);
-          R(-3, -21 + drop, 1, 2, P.eye); R(2, -21 + drop, 1, 2, P.eye);
-        } else {
-          R(-5, -27 + drop, 10, 10, P.hair); R(-6, -24 + drop, 12, 10, P.hair);
-          R(-5, -14 + drop, 10, 2, P.hairD); R(-3, -26 + drop, 6, 1, P.hairD);
-        }
+        R(0, -16 + drop, 1, 7, P.coatD);
+        R(-4, -24 + drop, 8, 7, P.skin);
+        R(-5, -27 + drop, 10, 3, P.hair); R(-4, -24 + drop, 8, 1, P.hair);
+        R(-6, -25 + drop, 2, 12, P.hair); R(4, -25 + drop, 2, 12, P.hair);
+        R(-3, -21 + drop, 1, 2, P.eye); R(2, -21 + drop, 1, 2, P.eye);
       }
     });
   }
@@ -111,11 +117,67 @@ window.LalaiTopDown = (function () {
     });
   }
 
+  // Pendurada pelas mãos numa barra, vista de costas. Braços de criança: curtos e juntos, sobem dos ombros por
+  // trás do cabelo e só aparecem acima da cabeça (um pedacinho da manga, o punho e a mão). Mãos nas linhas
+  // -37 a -35 (ficam na barra; entre a barra e o cabelo aparece um pedacinho do antebraço). Quadro 20 x 40, pés na linha 38. f: 0 pernas juntas, 1 e 2 balançando as pernas.
+  function spritePendurada(f) {
+    return mk(20, 40, g => {
+      const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(10 + x, 38 + y, w, h); };
+      const ly = f === 1 ? -2 : 0, ry = f === 2 ? -2 : 0;
+      R(-4, -10 + ly, 3, 7, P.jeans); R(-4, -3 + ly, 3, 2, P.boot); R(-4, -1 + ly, 3, 1, P.bootD);
+      R(1, -10 + ry, 3, 7, P.jeans);  R(1, -3 + ry, 3, 2, P.boot);  R(1, -1 + ry, 3, 1, P.bootD);
+      R(-5, -18, 10, 8, P.coat); R(-5, -11, 10, 1, P.coatD);
+      R(-5, -34, 2, 16, P.coat); R(-5, -34, 2, 1, P.stripe); R(-5, -37, 2, 3, P.skin);  // braços (atrás do cabelo)
+      R(3, -34, 2, 16, P.coat);  R(3, -34, 2, 1, P.stripe);  R(3, -37, 2, 3, P.skin);
+      R(-5, -29, 10, 10, P.hair); R(-6, -26, 12, 10, P.hair);
+      R(-5, -16, 10, 2, P.hairD); R(-3, -28, 6, 1, P.hairD);
+    });
+  }
+
+  // Carregando algo com as duas mãos (um Robson): mesmas pernas do andar, mas os braços vão para a FRENTE do
+  // corpo, juntos, com as mãos na altura do peito. O que ela carrega é desenhado por cima (ou atrás, de costas).
+  function spriteCarregando(dir, f) {
+    return mk(20, 32, g => {
+      const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(10 + x, 30 + y, w, h); };
+      const bob = f ? -1 : 0;
+      if (dir !== 'lado') {
+        const ly = f === 1 ? -1 : 0, ry = f === 2 ? -1 : 0;
+        R(-4, -8 + ly, 3, 5, P.jeans); R(-4, -3 + ly, 3, 2, P.boot); R(-4, -1 + ly, 3, 1, P.bootD);
+        R(1, -8 + ry, 3, 5, P.jeans); R(1, -3 + ry, 3, 2, P.boot); R(1, -1 + ry, 3, 1, P.bootD);
+        R(-5, -16 + bob, 10, 8, P.coat); R(-5, -9 + bob, 10, 1, P.coatD);
+        if (dir === 'baixo') {
+          R(0, -16 + bob, 1, 7, P.coatD);
+          R(-6, -15 + bob, 2, 4, P.coat); R(-6, -11 + bob, 2, 1, P.stripe); R(-6, -10 + bob, 2, 2, P.skin); // braços à frente
+          R(4, -15 + bob, 2, 4, P.coat);  R(4, -11 + bob, 2, 1, P.stripe);  R(4, -10 + bob, 2, 2, P.skin);
+          R(-4, -24 + bob, 8, 7, P.skin);
+          R(-5, -27 + bob, 10, 3, P.hair); R(-4, -24 + bob, 8, 1, P.hair);
+          R(-6, -25 + bob, 2, 10, P.hair); R(4, -25 + bob, 2, 10, P.hair);
+          R(-3, -21 + bob, 1, 2, P.eye); R(2, -21 + bob, 1, 2, P.eye);
+        } else {
+          R(-7, -15 + bob, 2, 4, P.coat); R(5, -15 + bob, 2, 4, P.coat);      // de costas, os braços somem à frente
+          R(-5, -27 + bob, 10, 10, P.hair); R(-6, -24 + bob, 12, 10, P.hair);
+          R(-5, -14 + bob, 10, 2, P.hairD); R(-3, -26 + bob, 6, 1, P.hairD);
+        }
+      } else {
+        const fx = f === 1 ? 1 : f === 2 ? -1 : 0;
+        R(-2 - fx, -8, 3, 5, P.jeansD); R(-2 - fx, -3, 4, 3, P.bootD);
+        R(-1 + fx, -8, 3, 5, P.jeans); R(-1 + fx, -3, 4, 2, P.boot); R(-1 + fx, -1, 4, 1, P.bootD);
+        R(-4, -16 + bob, 8, 8, P.coat); R(-4, -9 + bob, 8, 1, P.coatD);
+        R(3, -15 + bob, 3, 3, P.coat); R(5, -15 + bob, 1, 3, P.stripe); R(6, -14 + bob, 2, 2, P.skin); // braço esticado
+        R(-4, -27 + bob, 8, 3, P.hair); R(-1, -24 + bob, 5, 7, P.skin);
+        R(-5, -25 + bob, 5, 13, P.hair); R(-1, -24 + bob, 5, 1, P.hair);
+        R(2, -21 + bob, 1, 2, P.eye); R(4, -20 + bob, 1, 1, P.skin);
+      }
+    });
+  }
+
   function quadro(dir, passo, pose) {
     if (!dir) dir = 'baixo';
     if (!passo) passo = 0;
     if (pose === 'sentada') return spriteSentada(dir);
     if (pose === 'maos') return spriteMaos(dir);
+    if (pose === 'pendurada') return spritePendurada(passo);
+    if (pose === 'carregando') return spriteCarregando(dir, passo);
     return spriteJogador(dir, passo);
   }
 
