@@ -180,6 +180,11 @@ const barril = contorno(pintar(16, 22, (x, y) => {
   if (y === 6 || y === 17) return GOLD;
   return dk(WOOD, 1.05 - 0.45 * Math.abs(ex));
 }), C.out);
+const esteiraDormir = contorno(pintar(32, 12, (x, y) => {
+  if (y === 0 || y === 11 || x === 0 || x === 31) return WOODD;
+  if (x % 5 === 0) return dk(STRAW, 0.75);
+  return hash(x * 3, y * 7) > 0.55 ? STRAW : dk(STRAW, 0.9);
+}), C.out);
 const banco = contorno(pintar(36, 16, (x, y) => {
   if (y >= 3 && y <= 7) return y === 3 ? WOODL : WOOD;
   if (y >= 8 && y <= 9) return WOODD;
@@ -1879,7 +1884,11 @@ function gemeoLivre(n, x, y) {
     if (livres.length && livres.some(m => c[0] === m[0] && c[1] === m[1] && c[2] === m[2] && c[3] === m[3])) continue;
     if (cruza(c[0], c[1], c[2], c[3])) return false;
   }
-  for (const o of A.npcs) if (o !== n && cruza(o.x - (o.hw || 6), o.y - 5, o.x + (o.hw || 6), o.y)) return false;
+  for (const o of A.npcs) {
+    if (o === n) continue;
+    if (n.ignoraJabutis && o.tipo === 'jabuti') continue;   // gêmeo nos jabutis: passa por entre eles
+    if (cruza(o.x - (o.hw || 6), o.y - 5, o.x + (o.hw || 6), o.y)) return false;
+  }
   if (A === area && cruza(jog.x - 5, jog.y - 4, jog.x + 5, jog.y)) return false;
   return true;
 }
@@ -2018,6 +2027,7 @@ function gemeoPontosDe(atividade, areaId) {
 }
 function gemeoComeca(n, atividade) { // já está na área certa: começa a atividade dali
   n.atividade = atividade;
+  n.ignoraJabutis = (atividade === 'jabutis');  // não trava nos jabutis quando cuida deles
   if (atividade === 'dormir') { n.pontos = null; n.estado = 'dormindo'; n.andando = false; n.pose = null; n.alvo = null; return; }
   n.pontos = gemeoPontosDe(atividade, n.area);
   n.estado = 'parado'; n.espera = 0.5; n.alvo = null; n.livres = []; n.andando = false; n.pose = null; n.ordem = undefined;
@@ -2085,6 +2095,16 @@ function rotinaGemeo(n, dt) {
     return;
   }
   if (n.atividade === 'dormir') return; // dormindo dentro da tenda
+  // ---- quando a Lalai se aproxima (< 50 px) no cercado, o gêmeo para e olha para ela
+  if (n.atividade === 'jabutis' && !n.rota && !n.conversa && area && area.id === 'jabutis') {
+    const dj = Math.hypot(jog.x - n.x, jog.y - n.y);
+    if (dj < 50) {
+      n.andando = false; n.gesto = null; n.pose = null;
+      viraPara(n, jog.x - n.x, jog.y - n.y);
+      if (n.estado !== 'andando') n.espera = Math.max(n.espera, 0.3); // mantém parado
+      return;
+    }
+  }
   atualizarGemeo(n, dt);
 }
 function gemeoColoca(n, atividade, areaPasseio) { // põe o Gêmeo direto no lugar da atividade (início do jogo e testes)
@@ -2124,6 +2144,8 @@ function criarTendas() {
   poe(a, fazerTenda('estrelas', [92, 52, 128]), 560, 170, [514, 136, 606, 168]);
   poe(a, fazerCarroca([58, 110, 70]), 520, 330, [472, 304, 568, 330]); // carroça-casa
   // Fogueira: pedras e brasas como objeto; as chamas (base logo abaixo) mudam a cada quadro
+  poe(a, esteiraDormir, 210, 185);                                   // esteira para dormir — pula para de manhã
+  usoAcao(a, 210, 185, 20, dormirAteManha);
   poe(a, fogueiraPedras, 330, 248, [314, 238, 346, 248]);
   a.objetos.push({ base: 249, draw: t => {
     for (let i = 0; i < 5; i++) {
@@ -2931,7 +2953,7 @@ function atualizarCorte(dt) {
   }
   if (corte && corte.fase === 'mostrando') {              // a Viajante caminha pela praça enquanto ele fala
     const v = VIAJANTE_NPC;
-    if (v && corte.guardado) { v.x = Math.min(430, v.x + 20 * dt); v.anim += dt; v.andando = true; }
+    if (v && corte.guardado) { v.x = Math.min(430, v.x + 20 * dt); v.anim += dt; v.andando = v.x < 430; }
   }
 }
 function corteEscuro() { // 0 = nada, 1 = tela preta
@@ -2990,7 +3012,7 @@ function comecarMissaoJabutis() {
   Objetivos.definir({ id: 'seguir', texto: 'Siga a Viajante e descubra uma distração',
     detalhe: 'Ela saiu da praça. Alguma coisa do circo precisa prender a atenção dela por bastante tempo.' });
   VIAJ.rota = VIAJ_ROTA; VIAJ.perna = 0; VIAJ.ponto = 0; VIAJ.chegou = false;   // ela vai ver o picadeiro
-  VIAJANTE_NPC.area = 'praca'; VIAJANTE_NPC.livres = []; VIAJANTE_NPC.vel = 26;
+  VIAJANTE_NPC.area = 'praca'; VIAJANTE_NPC.livres = []; VIAJANTE_NPC.vel = 20; // mais devagar: dá para seguir
 }
 // Progresso só desta sessão (o protótipo do circo não tem save; o save entra quando floresta e circo forem para o
 // jogo principal). missaoJabutis: null (ainda não falou com ele) → 'apresentada' (parte 1 vista) → 'recusada' ou
@@ -2999,34 +3021,35 @@ function comecarMissaoJabutis() {
 const historia = { encontroGemeo: false, missaoJabutis: null, bussola: false, contou: false };
 // ---- Missão dos Robsons (parte jogável). A Viajante sai da praça e vai ver o picadeiro; lá a Lalai precisa
 // prender a atenção dela por tempo suficiente para pôr um Robson na mochila sem que ela perceba.
-const VIAJ = { area: 'praca', atencao: null, pendente: null, rota: null, perna: 0, ponto: 0, chegou: false, reagindo: 0, bolsa: null };
-const PONTO_VIAJANTE = [290, 292];                       // onde ela para no picadeiro
-const PONTO_MOCHILA = [290, 308];                        // no chão, logo à frente dela: ela veria qualquer um mexendo
+const VIAJ = { area: 'praca', atencao: null, pendente: null, rota: null, perna: 0, ponto: 0, chegou: false, reagindo: 0, bolsa: null, sentada: false, caminhoVolta: false };
+const PONTO_VIAJANTE = [200, 290];                       // ela se senta aqui, frente esquerda do picadeiro
+const PONTO_MOCHILA = [215, 290];                        // bolsa ao lado dela, fácil de ver
 const MOCHILA_PERTO = 20;                                // distância para a Lalai alcançar a mochila no chão
 const VIAJ_ROTA = [
   { pts: [[200, 236], [300, 236], [300, 150], [320, 100]] },
   { troca: 'picadeiro', em: [320, 338] },
-  { pts: [[320, 320], PONTO_VIAJANTE] }
+  { pts: [[320, 320], [280, 295], PONTO_VIAJANTE] }  // desce pelo corredor e vai para o lado esquerdo
 ];
 const CARREGA_VEL = 0.6;                                 // ela anda a 60% da velocidade com um jabuti no colo
 const MOCHILA_DUR = 3;                                   // tempo da ação de pôr o Robson na mochila
 // Uma distração vira "atenção" da Viajante por um tempo. Só a do canhão dura o bastante para a ação inteira.
 function distrair(id, x, y, dur, atraso) {
   if (historia.missaoJabutis !== 'aceita' || historia.bussola) return;
-  if (VIAJ.area !== area.id || !VIAJ.chegou || VIAJ.reagindo > 0) return;
+  if (VIAJ.area !== area.id || !VIAJ.chegou || VIAJ.reagindo > 0 || !VIAJ.sentada) return;
   VIAJ.pendente = { id, x, y, dur, em: relogio + (atraso || 0) };
 }
 const atencaoAtiva = () => !!(VIAJ.atencao && relogio < VIAJ.atencao.ate);
 function viajanteNaArea(id) { pescadorNaArea(VIAJANTE_NPC, id); VIAJ.area = id; }
 function atualizarViajante(n, dt) {
-  if (VIAJ.reagindo > 0) { n.andando = false; return; }   // falando com a Lalai depois de perceber o Robson
-  if (VIAJ.rota) {                                       // indo da praça para o picadeiro
+  if (VIAJ.reagindo > 0) { n.andando = false; return; }
+  if (VIAJ.rota) {                                           // indo da praça para o picadeiro
     const perna = VIAJ.rota[VIAJ.perna];
-    if (!perna) { // chegou: tira a mochila das costas, põe no chão e fica de olho nela
-      VIAJ.rota = null; VIAJ.chegou = true; n.andando = false; n.dir = 'baixo';
+    if (!perna) {                                            // chegou: senta e deixa a bolsa ao lado
+      VIAJ.rota = null; VIAJ.chegou = true; VIAJ.sentada = true;
+      n.andando = false; n.dir = 'cima'; n.esquerda = false;
       n.sprites = SPR_VIAJANTE_SEM; VIAJ.bolsa = PONTO_MOCHILA.slice();
       Objetivos.definir({ id: 'seguir', texto: 'Siga a Viajante e descubra uma distração',
-        detalhe: 'Ela tirou a mochila e deixou no chão, bem na frente dela, no picadeiro.' });
+        detalhe: 'Ela se sentou no lado esquerdo do picadeiro e deixou a bolsa ao lado.' });
       return;
     }
     if (perna.troca) { viajanteNaArea(perna.troca); n.x = perna.em[0]; n.y = perna.em[1]; VIAJ.perna++; VIAJ.ponto = 0; return; }
@@ -3035,13 +3058,38 @@ function atualizarViajante(n, dt) {
     if (gemeoAnda(n, pt, dt)) VIAJ.ponto++;
     return;
   }
-  if (VIAJ.pendente && relogio >= VIAJ.pendente.em) {     // a distração começa a valer
-    const p = VIAJ.pendente; VIAJ.pendente = null;
-    VIAJ.atencao = { id: p.id, x: p.x, y: p.y, ate: relogio + p.dur };
+  if (VIAJ.sentada) {                                        // sentada no lugar
+    if (VIAJ.pendente && relogio >= VIAJ.pendente.em) {
+      const p = VIAJ.pendente; VIAJ.pendente = null;
+      VIAJ.atencao = { id: p.id, x: p.x, y: p.y, ate: relogio + p.dur };
+      if (p.id === 'canhao') VIAJ.sentada = false;           // só o canhão a faz se levantar e ir ver
+    }
+    n.andando = false;
+    if (atencaoAtiva()) viraPara(n, VIAJ.atencao.x - n.x, VIAJ.atencao.y - n.y); // olha sentada
+    else { n.dir = 'cima'; n.esquerda = false; }             // descansando, olhando o picadeiro
+    return;
   }
-  n.andando = false;
-  if (atencaoAtiva()) viraPara(n, VIAJ.atencao.x - n.x, VIAJ.atencao.y - n.y);              // olha a distração
-  else if (VIAJ.bolsa) { n.dir = 'baixo'; n.esquerda = false; }   // parada de frente, com a mochila no chão à frente dela
+  // ---- de pé: foi ver o canhão ou está voltando para o lugar
+  if (VIAJ.caminhoVolta) {                                   // voltando para o lugar
+    if (jog.acao && jog.acao.jabuti) {                       // apanha a Lalai em flagrante se estiver perto o suficiente
+      if (Math.hypot(n.x - VIAJ.bolsa[0], n.y - VIAJ.bolsa[1]) < 90) {
+        const jabuti = jog.acao.jabuti; jog.acao.fim = true; jog.acao = null;
+        VIAJ.caminhoVolta = false; VIAJ.sentada = true; n.andando = false; n.dir = 'cima';
+        terminarMochila(jabuti, false); return;
+      }
+    }
+    if (gemeoAnda(n, PONTO_VIAJANTE, dt)) {
+      VIAJ.caminhoVolta = false; VIAJ.sentada = true;
+      n.andando = false; n.dir = 'cima'; n.esquerda = false;
+    }
+    return;
+  }
+  if (atencaoAtiva()) {                                      // indo em direção ao canhão
+    if (gemeoAnda(n, [470, 280], dt)) { n.andando = false; viraPara(n, 488 - n.x, 286 - n.y); }
+    return;
+  }
+  // distração acabou e ela estava de pé: começa a voltar
+  VIAJ.caminhoVolta = true;
 }
 // Onde fica o balão de cada um que fala nas cenas da missão
 function posicaoDe(quem) {
@@ -3131,7 +3179,8 @@ function porNaMochila() {
       const im = SPR_JABUTI.baixo[0]; ctx.drawImage(im, jx - 14, jy - 21);
     }
   };
-  jog.acao = ac; jog.uso = null; jog.andando = false;
+  jog.acao = ac; ac.jabuti = n;                                    // referência para interceptação pelo caminhoVolta
+  jog.uso = null; jog.andando = false;
 }
 function terminarMochila(n, deuCerto) {
   if (deuCerto) { acharBussola(n); return; }
@@ -3148,6 +3197,7 @@ function terminarMochila(n, deuCerto) {
     { espera: 0.4 },                                                      // ele começa a caminhar de volta
     { fala: 'viajante', texto: 'E você, mocinha, tenha mais cuidado com os pertences dos outros!' }
   ], {
+    manual: true,
     posicao: posicaoDe, outro: quem => quem === 'viajante' ? 'lalai' : 'viajante', quemResponde: 'lalai',
     aoTerminar: () => { VIAJ.reagindo = 0; VIAJ.devolver = null; saidaEspera = 0.3; }
   });
@@ -3271,6 +3321,7 @@ function contarAoGemeo() {
     { espera: 0.6 },                                                      // ele observa o instrumento
     { fala: 'bobinsky', texto: 'Parece que ela já está reagindo... Creio que está tentando indicar alguma coisa!' }
   ], {
+    manual: true,
     posicao: posicaoDe,
     outro: quem => quem === 'lalai' ? 'gemeo' : 'lalai',
     quemResponde: 'lalai',
@@ -3302,6 +3353,7 @@ function voltarAoGemeo() {
     { se: () => !aceitou, fala: 'gemeo', texto: 'Certo, me procure depois, estou sempre por aqui de manhã.' },
     ...passosDaMissao(G).map(p => ({ ...p, se: () => aceitou }))
   ], {
+    manual: true,
     posicao: quem => corte ? CORTE_BALAO : quem === 'gemeo' ? { x: G.x, topo: G.y - 46 } : quem === 'lalai' ? { x: jog.x, topo: jog.y - 32 } : null,
     outro: quem => corte ? null : quem === 'gemeo' ? 'lalai' : 'gemeo',
     quemResponde: 'lalai',
@@ -3371,6 +3423,7 @@ function iniciarEncontroGemeo() {
     ...passosDaMissao(G).map(p => ({ ...p, se: () => aceitou }))
   ];
   DialogoCirco.iniciar(roteiro, {
+    manual: true,
     posicao: quem => corte ? CORTE_BALAO : quem === 'gemeo' ? { x: G.x, topo: G.y - 46 } : quem === 'lalai' ? { x: jog.x, topo: jog.y - 32 } : null,
     outro: quem => corte ? null : quem === 'gemeo' ? 'lalai' : 'gemeo',
     quemResponde: 'lalai',
@@ -3693,6 +3746,7 @@ function missaoPerto() {
     // com o Robson no colo, o A é primeiro a mochila; o resto (acender o canhão, pular o aro...) continua valendo,
     // e largar o Robson fica por último, quando não há mais nada ali — ver usoPerto()
     if (historia.missaoJabutis === 'aceita' && !historia.bussola && VIAJ.area === area.id && VIAJ.bolsa && VIAJ.reagindo <= 0
+        && !VIAJ.sentada && !VIAJ.caminhoVolta                           // bolsa só acessível quando ela está longe
         && Math.hypot(jog.x - VIAJ.bolsa[0], jog.y - VIAJ.bolsa[1]) <= MOCHILA_PERTO) return { acao: porNaMochila, cx: VIAJ.bolsa[0], fy: VIAJ.bolsa[1] };
     return null;
   }
@@ -3768,6 +3822,12 @@ function atualizarChegada(dt) {
   chegada.pausa += dt;
   if (chegada.pausa >= CHEGADA.pausa) { v.olhaJogadora = true; chegada = null; }
 }
+function dormirAteManha() {
+  if (troca || DialogoCirco.ativo() || jog.acao) return false;
+  troca = { fase: 'saindo', t: 0, dur: FADE, dormir: true };
+  jog.andando = false; jog.uso = null;
+  return true;
+}
 function trocarPara(id, x, y, dir, esquerda) {
   area = AREAS[id]; jog.x = x; jog.y = y; jog.anim = 0; jog.uso = null; poeira.length = 0; pegadas.length = 0;
   if (dir) jog.dir = dir;
@@ -3786,7 +3846,10 @@ function atualizar(dt) {
   if (troca) {
     troca.t += dt;
     if (troca.t >= troca.dur) {
-      if (troca.fase === 'saindo') { const s = troca.saida, cortina = troca.cortina; trocarPara(s.destino, ...s.chegada); troca = { fase: 'entrando', t: 0, dur: cortina ? CORTINA_DUR : FADE, cortina }; }
+      if (troca.fase === 'saindo') {
+        if (troca.dormir) { tempo.hora = 7; troca = { fase: 'entrando', t: 0, dur: FADE, dormir: true }; }
+        else { const s = troca.saida, cortina = troca.cortina; trocarPara(s.destino, ...s.chegada); troca = { fase: 'entrando', t: 0, dur: cortina ? CORTINA_DUR : FADE, cortina }; }
+      }
       else troca = null;
     }
   }
