@@ -27,13 +27,14 @@ window.ViajanteTopDown = (function () {
   const ORNATO = ['#a888aa', '#8a6a8e', '#6a506e'], LAMINA = ['#8cc8f0', '#5aa8e0', '#2f6aa8'];
   const COURO = ['#8a5e40', '#6a4632', '#4a2e20', '#33201a'];      // mochila (proposta; a referência não tem)
   let comMochila = true;   // quando ela põe a mochila no chão, os quadros saem sem ela
+  let correndo = false;    // quadros da corrida (passo maior, pé mais alto, braços balançando mais, corpo inclinado)
 
   function novo() { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }
 
   // Ferramentas de pintura com deslocamento vertical (para o corpo subir 1 px no passo e cada perna levantar)
   function pintor(g) {
-    const T = { dy: 0 };
-    T.p = (x, y, cor) => { g.fillStyle = cor; g.fillRect(x, y + T.dy, 1, 1); };
+    const T = { dy: 0, dx: 0 };
+    T.p = (x, y, cor) => { g.fillStyle = cor; g.fillRect(x + T.dx, y + T.dy, 1, 1); };
     // faixa de um material com relevo: luz na beirada da esquerda, sombra na da direita (luz do alto à esquerda)
     T.faixa = (y, a, b, m) => {
       for (let x = a; x <= b; x++) { const t = b === a ? 0.5 : (x - a) / (b - a); T.p(x, y, m[t < 0.22 ? 0 : t > 0.78 ? 2 : 1]); }
@@ -51,7 +52,9 @@ window.ViajanteTopDown = (function () {
   // ======================================================================== DE FRENTE
   function frente(f) {
     const c = novo(), T = pintor(c.getContext('2d')), { p, faixa } = T;
-    const bob = f ? -1 : 0, ly = f === 1 ? -1 : 0, ry = f === 2 ? -1 : 0, la = f === 1 ? 1 : f === 2 ? -1 : 0;
+    const bob = correndo ? (f === 3 ? -2 : -1) : f ? -1 : 0;
+    const ly = correndo ? (f === 1 ? -3 : f === 3 ? -1 : 0) : f === 1 ? -1 : 0, ry = correndo ? (f === 2 ? -3 : f === 3 ? -1 : 0) : f === 2 ? -1 : 0;
+    const la = correndo ? (f === 1 ? 2 : f === 2 ? -2 : 0) : f === 1 ? 1 : f === 2 ? -1 : 0;
     const yCajado = x => 5 + 0.5 * (x - 1);
     const cajado = (x0, x1) => { for (let x = x0; x <= x1; x++) { const y = Math.round(yCajado(x)); p(x, y, CAJADO[0]); p(x, y + 1, x % 3 === 0 ? CAJADO[2] : CAJADO[1]); } };
 
@@ -147,7 +150,9 @@ window.ViajanteTopDown = (function () {
   // CIMA da cabeça e da mochila (de costas ele fica do lado da câmera), com a ponta para o alto à direita.
   function costas(f) {
     const c = novo(), T = pintor(c.getContext('2d')), { p, faixa } = T;
-    const bob = f ? -1 : 0, ly = f === 1 ? -1 : 0, ry = f === 2 ? -1 : 0, la = f === 1 ? 1 : f === 2 ? -1 : 0;
+    const bob = correndo ? (f === 3 ? -2 : -1) : f ? -1 : 0;
+    const ly = correndo ? (f === 1 ? -3 : f === 3 ? -1 : 0) : f === 1 ? -1 : 0, ry = correndo ? (f === 2 ? -3 : f === 3 ? -1 : 0) : f === 2 ? -1 : 0;
+    const la = correndo ? (f === 1 ? 2 : f === 2 ? -2 : 0) : f === 1 ? 1 : f === 2 ? -1 : 0;
     // ---- botas de costas (sem o bico), um calcanhar mais escuro
     const bota = (a, b, dy) => {
       T.dy = dy;
@@ -216,11 +221,12 @@ window.ViajanteTopDown = (function () {
   // cá caído balançando ao contrário da perna da frente, aba de trás do vestido comprida e a da frente mais curta.
   function lado(f) {
     const c = novo(), T = pintor(c.getContext('2d')), { p, faixa } = T;
-    const bob = f ? -1 : 0;
+    const bob = correndo ? (f === 3 ? -2 : -1) : f ? -1 : 0, lean = correndo ? 1 : 0;
     // onde fica o pé de cada perna (a de lá é mais escura): parada juntas; no passo uma vai à frente e a outra atrás
-    const peCa = f === 1 ? 16 : f === 2 ? 11 : 14, peLa = f === 1 ? 10 : f === 2 ? 15 : 12;
+    const peCa = correndo ? (f === 1 ? 19 : f === 2 ? 8 : 15) : f === 1 ? 16 : f === 2 ? 11 : 14;
+    const peLa = correndo ? (f === 1 ? 7 : f === 2 ? 18 : 12) : f === 1 ? 10 : f === 2 ? 15 : 12;
     const yC = x => 5 + 0.85 * (x - 2);
-    T.dy = bob;
+    T.dy = bob; T.dx = lean;
     // ---- cajado (atrás de tudo): ornato e lâmina para trás e para cima, a outra ponta para a frente e para baixo
     for (let x = 4; x <= 24; x++) { const y = Math.round(yC(x)); p(x, y, CAJADO[0]); p(x, y + 1, CAJADO[1]); p(x + 1, y + 1, CAJADO[2]); }
     for (let y = 2; y <= 7; y++) { p(5, y, ORNATO[y < 4 ? 0 : 1]); if (y >= 3 && y <= 6) p(7, y + 1, ORNATO[2]); }
@@ -228,15 +234,15 @@ window.ViajanteTopDown = (function () {
     for (let x = 1; x <= 4; x++) { p(x, 4 - (x < 3 ? 1 : 0), LAMINA[x === 1 ? 1 : 0]); p(x, 5 - (x < 3 ? 1 : 0), LAMINA[2]); }
     // ---- perna de lá (escura) e a aba de trás do vestido
     const perna = (pe, m, dy) => {
-      T.dy = dy;
+      T.dy = dy; T.dx = 0;
       for (let y = 26; y <= 35; y++) { const x = Math.round(13 + (pe - 13) * (y - 26) / 19); p(x, y, m[1]); p(x + 1, y, m[2]); }
       for (let y = 36; y <= 44; y++) { const x = Math.round(13 + (pe - 13) * (y - 26) / 19); faixa(y, x, x + 2, BOTA.map((cor, i) => i < 3 && m === ESCURO ? cor : BOTA[Math.min(3, i + 1)])); }
       const xp = pe; faixa(44, xp, xp + 3, m === ESCURO ? BOTA : BOTA.slice(1)); faixa(45, xp, xp + 3, [BOTA[2], BOTA[3], BOTA[3]]);
     };
     // Como no pack (Eris Esra, Walk 16x32): no passo o corpo sobe 1 px mas os pés ficam no chão; só a perna de lá
     // levanta o pé (no passo 1 ela está atrás dando o impulso, no passo 2 está à frente avançando).
-    perna(peLa, [ESCURO[1], ESCURO[2], ESCURO[3]], f ? -1 : 0);
-    T.dy = bob;
+    perna(peLa, [ESCURO[1], ESCURO[2], ESCURO[3]], correndo ? (f === 1 ? -1 : f === 2 ? -2 : -3) : f ? -1 : 0);
+    T.dy = bob; T.dx = lean;
     for (let y = 26; y <= 38; y++) { const atras = Math.min(4, Math.floor((y - 26) / 3)); faixa(y, 9 - atras, 13, VINHO); }
     for (const [x, y] of [[8, 30], [7, 34], [10, 36]]) p(x, y, VINHO[2]);
     // ---- mochila nas costas
@@ -255,11 +261,11 @@ window.ViajanteTopDown = (function () {
     faixa(16, 12, 16, ESCURO); faixa(17, 12, 15, ESCURO);
     if (comMochila) for (let y = 16; y <= 23; y++) p(12, y, COURO[1]);             // alça da mochila
     // ---- perna de cá e a aba da frente (mais curta, abrindo)
-    perna(peCa, ESCURO, 0);
-    T.dy = bob;
+    perna(peCa, ESCURO, correndo && f === 3 ? -1 : 0);
+    T.dy = bob; T.dx = lean;
     for (let y = 26; y <= 33; y++) faixa(y, 15, 16 + Math.min(1, Math.floor((y - 26) / 4)), VINHO);
     // ---- braço de cá caído, balançando ao contrário da perna da frente
-    const sw = f === 1 ? -1 : f === 2 ? 1 : 0;
+    const sw = correndo ? (f === 1 ? -2 : f === 2 ? 2 : 0) : f === 1 ? -1 : f === 2 ? 1 : 0;
     for (let y = 18; y <= 22; y++) faixa(y, 14, 15, PELE);
     for (let y = 23; y <= 28; y++) { const x = 14 + Math.round(sw * (y - 22) / 6); faixa(y, x, x + 1, ESCURO); }
     faixa(29, 14 + sw, 15 + sw, PELE); p(14 + sw, 30, PELE[2]);
@@ -273,16 +279,67 @@ window.ViajanteTopDown = (function () {
     for (const y in topo) T.cabelo(+y, topo[y][0], topo[y][1], 13, 4);
     p(18, 7, CABELO[2]); p(18, 6, CABELO[1]);                                        // franja na testa
     p(13, 10, PELE[2]);                                                              // orelha
+    if (correndo) {                                                                  // cabelo voando para trás
+      p(8, 4, CABELO[1]); p(7, 5, CABELO[1]); p(8, 5, CABELO[2]); p(6, 6, CABELO[2]); p(7, 6, CABELO[2]);
+      p(8, 6, CABELO[1]); p(7, 7, CABELO[3]); p(8, 8, CABELO[2]); p(5, 7, CABELO[3]);
+    }
+    T.dx = 0;
+    return c;
+  }
+
+  // ======================================================================== SENTADA (no banco da arquibancada)
+  // A parte de cima (cabeça até o cinto) é a mesma da pose parada, descida; embaixo, as pernas dobradas: de frente,
+  // o colo e as botas penduradas; de costas, só o vestido aberto sobre o banco; de lado, a coxa para a frente e a
+  // canela descendo. Sempre sem a mochila (ela fica no banco, ao lado dela).
+  // 'cima-dir' / 'cima-esq': sentada de costas (olhando o picadeiro), só a cabeça virada para um lado — aparece o
+  // perfil do rosto (bochecha, cílio, olho e a ponta do nariz) na beirada do cabelo. O corpo não se mexe.
+  function sentada(dir) {
+    const olha = dir === 'cima-dir' ? 1 : dir === 'cima-esq' ? -1 : 0;
+    if (olha) dir = 'cima';
+    const base = dir === 'cima' ? costas(0) : dir === 'lado' ? lado(0) : frente(0);
+    const c = novo(), g = c.getContext('2d'), T = pintor(g), { p, faixa } = T;
+    const desce = dir === 'cima' ? 12 : 8;
+    if (olha) {
+      const r = sentada('cima'), g2 = r.getContext('2d'), T2 = pintor(g2);
+      T2.dy = desce;
+      const X = x => olha > 0 ? x : 28 - x;                                              // espelha para a esquerda
+      for (let y = 9; y <= 12; y++) { T2.p(X(19), y, PELE[1]); T2.p(X(20), y, y === 12 ? PELE[2] : PELE[0]); }
+      T2.p(X(20), 9, CILIO); T2.p(X(20), 10, OLHO); T2.p(X(21), 11, PELE[1]);           // cílio, olho e nariz
+      T2.p(X(19), 9, CABELO[2]);                                                         // a franja cobre o canto
+      return r;
+    }
+    if (dir === 'baixo') {
+      for (let y = 37; y <= 41; y++) { faixa(y, 8, 10, VINHO); faixa(y, 18, 20, VINHO); }   // abas caindo dos lados
+      for (let y = 37; y <= 38; y++) { faixa(y, 11, 13, ESCURO); faixa(y, 15, 17, ESCURO); } // canelas
+      for (let y = 39; y <= 44; y++) { faixa(y, 11, 13, BOTA); faixa(y, 15, 17, BOTA); }
+      faixa(39, 11, 13, [BOTA[0], BOTA[0], BOTA[1]]); faixa(39, 15, 17, [BOTA[0], BOTA[0], BOTA[1]]);
+      faixa(45, 10, 13, [BOTA[1], BOTA[2], BOTA[3]]); faixa(45, 15, 18, [BOTA[1], BOTA[2], BOTA[3]]);
+      for (let y = 34; y <= 36; y++) { faixa(y, 9, 19, VINHO); p(14, y, VINHO[2]); }         // colo
+    } else if (dir === 'cima') {
+      for (let y = 38; y <= 43; y++) { const k = Math.min(2, y - 38); faixa(y, 9 - k, 19 + k, VINHO); }
+      faixa(44, 7, 21, [VINHO[2], VINHO[3], VINHO[3]]);
+    } else {
+      for (let y = 37; y <= 40; y++) faixa(y, 8, 12, VINHO);                               // aba de trás pendurada
+      for (let y = 37; y <= 38; y++) faixa(y, 19, 21, ESCURO);                             // canela
+      for (let y = 39; y <= 44; y++) faixa(y, 19, 21, BOTA);
+      faixa(39, 19, 21, [BOTA[0], BOTA[0], BOTA[1]]);
+      faixa(45, 19, 23, [BOTA[1], BOTA[2], BOTA[3]]);
+      for (let y = 34; y <= 36; y++) faixa(y, 11, 20, VINHO);                              // coxa coberta pela aba
+      p(21, 35, ESCURO[1]); p(21, 36, ESCURO[2]);                                          // joelho
+    }
+    g.drawImage(base, 0, 0, W, 26, 0, desce, W, 26);
     return c;
   }
 
   // semMochila: quadros dela depois de pôr a mochila no chão (missão dos Robsons)
-  function quadro(dir, passo, semMochila) {
+  // modo: 'corre' (quadros 1, 2 e 3 da corrida; a sequência é 1, 3, 2, 3) ou 'sentada'
+  function quadro(dir, passo, semMochila, modo) {
     const f = passo || 0;
-    comMochila = !semMochila;
-    const q = dir === 'cima' ? costas(f) : dir === 'lado' ? lado(f) : frente(f);
-    comMochila = true;
-    return q;
+    comMochila = !semMochila; correndo = modo === 'corre';
+    try {
+      if (modo === 'sentada') { correndo = false; return sentada(dir); }
+      return dir === 'cima' ? costas(f) : dir === 'lado' ? lado(f) : frente(f);
+    } finally { comMochila = true; correndo = false; }
   }
 
   // Ponto de apoio para o jogo (com o contorno posto): coluna do meio entre as pernas e a linha debaixo da sola

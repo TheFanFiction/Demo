@@ -243,7 +243,11 @@ window.DialogoCirco = (function () {
     const extLeft = outro ? outro.x > quem.x : false;
     let bx = Math.round(headX + (extLeft ? -bw + 16 : -16));
     bx = Math.max(4, Math.min(W - 4 - bw, bx));
-    const by = Math.max(4, headY - 6 - TAIL - bh), tipX = Math.max(bx + 7 + TAIL, Math.min(bx + bw - 7 - TAIL, headX));
+    // abaixo: quem fala está de frente para alguém logo acima (a Lalai diante do Bobinsky): o balão sai debaixo
+    // dos pés, com o rabicho para cima, para não cobrir o rosto do outro
+    const baseY = quem.base !== undefined ? Math.round(quem.base) : 0;
+    const embaixo = !!quem.abaixo && baseY + 4 + TAIL + bh <= (H || 360) - 4;
+    const by = embaixo ? baseY + 4 + TAIL : Math.max(4, headY - 6 - TAIL - bh), tipX = Math.max(bx + 7 + TAIL, Math.min(bx + bw - 7 - TAIL, headX));
     const ins = r => r < 0 || r >= bh ? Infinity : r < BUBBLE_CAP.length ? BUBBLE_CAP[r] : r >= bh - BUBBLE_CAP.length ? BUBBLE_CAP[bh - 1 - r] : 0;
     for (let r = 0; r < bh; r++) {
       const o = ins(r);
@@ -253,7 +257,7 @@ window.DialogoCirco = (function () {
     }
     const right = extLeft;
     for (let k = 0; k < TAIL; k++) {
-      const ry = by + bh - 1 + k;
+      const ry = embaixo ? by - k : by + bh - 1 + k;
       g.fillStyle = s.ink; g.fillRect(right ? tipX - TAIL + 1 + k : tipX, ry, TAIL - k, 1);
       if (k < TAIL - 2) { g.fillStyle = s.fill; g.fillRect(right ? tipX - TAIL + 2 + k : tipX + 1, ry, TAIL - 2 - k, 1); }
     }
@@ -269,5 +273,6 @@ window.DialogoCirco = (function () {
     return { passo: d.i, total: d.roteiro.length, bolha: d.bolha ? { quem: d.bolha.quem, texto: d.bolha.texto } : null,
       opcoes: d.esperandoEscolha ? d.passo.opcoes.map(o => o.texto) : null, foco, ingressos: retangulos.map(r => r.slice(0, 4)) };
   }
-  return { iniciar, ativo, atualizar, avancar, escolher, moverFoco, moverFocoDir, escolhendo, tocar, desenhar, estado };
+  return { iniciar, ativo, atualizar, avancar, escolher, moverFoco, moverFocoDir, escolhendo, tocar, desenhar, estado,
+    texto: drawPixelText, larguraTexto: pxTextWidth };
 })();

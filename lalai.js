@@ -117,6 +117,58 @@ window.LalaiTopDown = (function () {
     });
   }
 
+  // Apontando com UM braço, o dedo esticado, em 5 direções (as da esquerda saem espelhando as do lado):
+  //   'lado'        de perfil, braço reto para a frente
+  //   'lado-cima'   de perfil, braço subindo na diagonal (alvo acima e ao lado)
+  //   'lado-baixo'  de perfil, braço descendo na diagonal (alvo abaixo e ao lado)
+  //   'cima'        de costas, braço erguido para longe da câmera
+  //   'baixo'       de frente, braço afastado do corpo, mão apontando para baixo
+  function spriteAponta(dir) {
+    return mk(20, 32, g => {
+      const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(10 + x, 30 + y, w, h); };
+      if (dir === 'cima' || dir === 'baixo') {
+        R(-4, -8, 3, 5, P.jeans); R(-4, -3, 3, 2, P.boot); R(-4, -1, 3, 1, P.bootD);
+        R(1, -8, 3, 5, P.jeans); R(1, -3, 3, 2, P.boot); R(1, -1, 3, 1, P.bootD);
+        R(-7, -15, 2, 5, P.coat); R(-7, -12, 2, 1, P.stripe); R(-7, -10, 2, 1, P.skin);   // braço parado
+        R(-5, -16, 10, 8, P.coat); R(-5, -9, 10, 1, P.coatD);
+        if (dir === 'cima') {
+          R(5, -16, 2, 2, P.coat);                                                            // ombro
+          R(6, -22, 2, 7, P.coat); R(6, -23, 2, 1, P.stripe);                                 // braço erguido
+          R(6, -25, 2, 2, P.skin); R(7, -27, 1, 2, P.skin);                                   // mão e dedo
+          R(-5, -27, 10, 10, P.hair); R(-6, -24, 12, 10, P.hair);
+          R(-5, -14, 10, 2, P.hairD); R(-3, -26, 6, 1, P.hairD);
+        } else {
+          R(0, -16, 1, 7, P.coatD);
+          R(5, -15, 2, 3, P.coat); R(6, -13, 2, 3, P.coat); R(7, -10, 2, 1, P.stripe);        // braço afastado
+          R(7, -9, 2, 2, P.skin); R(8, -7, 1, 2, P.skin);                                     // mão e dedo para baixo
+          R(-4, -24, 8, 7, P.skin);
+          R(-5, -27, 10, 3, P.hair); R(-4, -24, 8, 1, P.hair);
+          R(-6, -25, 2, 12, P.hair); R(4, -25, 2, 12, P.hair);
+          R(-3, -21, 1, 2, P.eye); R(2, -21, 1, 2, P.eye);
+        }
+        return;
+      }
+      // de perfil
+      R(-2, -8, 3, 5, P.jeansD); R(-2, -3, 4, 3, P.bootD);
+      R(-1, -8, 3, 5, P.jeans); R(-1, -3, 4, 2, P.boot); R(-1, -1, 4, 1, P.bootD);
+      R(-4, -16, 8, 8, P.coat); R(-4, -9, 8, 1, P.coatD);
+      R(0, -15, 2, 3, P.coatD);                                                               // ombro
+      if (dir === 'lado-cima') {
+        R(1, -15, 3, 2, P.coat); R(3, -16, 2, 2, P.coat); R(4, -17, 2, 2, P.coat); R(5, -18, 2, 1, P.stripe);
+        R(6, -20, 2, 2, P.skin); R(8, -21, 1, 1, P.skin);
+      } else if (dir === 'lado-baixo') {
+        R(1, -15, 3, 2, P.coat); R(3, -14, 2, 2, P.coat); R(4, -13, 2, 2, P.coat); R(5, -12, 2, 1, P.stripe);
+        R(6, -11, 2, 2, P.skin); R(8, -10, 1, 1, P.skin);
+      } else {
+        R(1, -15, 5, 2, P.coat); R(6, -15, 1, 2, P.stripe);
+        R(7, -15, 2, 2, P.skin); R(9, -15, 1, 1, P.skin);
+      }
+      R(-4, -27, 8, 3, P.hair); R(-1, -24, 5, 7, P.skin);
+      R(-5, -25, 5, 13, P.hair); R(-1, -24, 5, 1, P.hair);
+      R(2, -21, 1, 2, P.eye); R(4, -20, 1, 1, P.skin);
+    });
+  }
+
   // Pendurada pelas mãos numa barra, vista de costas. Braços de criança: curtos e juntos, sobem dos ombros por
   // trás do cabelo e só aparecem acima da cabeça (um pedacinho da manga, o punho e a mão). Mãos nas linhas
   // -37 a -35 (ficam na barra; entre a barra e o cabelo aparece um pedacinho do antebraço). Quadro 20 x 40, pés na linha 38. f: 0 pernas juntas, 1 e 2 balançando as pernas.
@@ -176,6 +228,7 @@ window.LalaiTopDown = (function () {
     if (!passo) passo = 0;
     if (pose === 'sentada') return spriteSentada(dir);
     if (pose === 'maos') return spriteMaos(dir);
+    if (pose === 'aponta') return spriteAponta(dir);
     if (pose === 'pendurada') return spritePendurada(passo);
     if (pose === 'carregando') return spriteCarregando(dir, passo);
     return spriteJogador(dir, passo);

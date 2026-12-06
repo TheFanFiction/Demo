@@ -308,6 +308,12 @@ window.GemeoTopDown = (function () {
         R(-12, -28, 2, 1, P.gold); R(-12, -30, 2, 2, P.glove); R(-11, -30, 1, 2, P.gloveD);
         R(8, -23, 2, 2, P.coat); R(9, -25, 2, 2, P.coat); R(10, -27, 2, 2, P.coat);
         R(10, -28, 2, 1, P.gold); R(10, -30, 2, 2, P.glove); R(11, -30, 1, 2, P.gloveD);
+      } else if (nome === 'surpresa') {
+        // susto: os dois braços dobrados, luvas abertas na altura do peito
+        R(-9, -20, 2, 5, P.coat); R(-9, -15, 2, 1, P.gold);
+        R(-8, -18, 2, 1, P.coat); R(-7, -19, 2, 2, P.glove); R(-6, -19, 1, 2, P.gloveD);
+        R(7, -20, 2, 5, P.coat); R(7, -15, 2, 1, P.gold);
+        R(6, -18, 2, 1, P.coat); R(5, -19, 2, 2, P.glove); R(6, -19, 1, 2, P.gloveD);
       } else {
         // braço de fora aberto para baixo e para o lado; o outro dobrado na frente da barriga
         R(-10, -20, 2, 2, P.coat); R(-11, -18, 2, 2, P.coat);
@@ -323,6 +329,10 @@ window.GemeoTopDown = (function () {
       // Cabeça (desce na reverência, por cima da gola)
       R(-4, -31 + hd, 8, 8, P.skin); R(3, -31 + hd, 1, 8, P.skinD);
       if (hd) { R(-3, -28 + hd, 2, 1, P.eye); R(1, -28 + hd, 2, 1, P.eye); }       // olhos fechados
+      else if (nome === 'surpresa') {                                              // olhos arregalados, sobrancelhas no alto
+        R(-3, -30, 2, 3, P.eye); R(-3, -30, 1, 1, P.eyeShine); R(1, -30, 2, 3, P.eye); R(1, -30, 1, 1, P.eyeShine);
+        R(-4, -31, 3, 1, P.mustache); R(1, -31, 3, 1, P.mustache);
+      }
       else { R(-3, -29, 2, 2, P.eye); R(-3, -29, 1, 1, P.eyeShine); R(1, -29, 2, 2, P.eye); R(1, -29, 1, 1, P.eyeShine); }
       R(0, -27 + hd, 1, 2, P.skinD);
       R(-5, -25 + hd, 10, 1, P.mustache);
@@ -330,7 +340,8 @@ window.GemeoTopDown = (function () {
       R(-6, -26 + hd, 1, 1, P.mustache); R(-6, -27 + hd, 1, 1, P.mustache);
       R(5, -26 + hd, 1, 1, P.mustache); R(5, -27 + hd, 1, 1, P.mustache);
       R(-4, -26 + hd, 1, 1, P.mustacheL);
-      R(-2, -24 + hd, 4, 1, P.teeth); R(-3, -24 + hd, 1, 1, P.mouth); R(2, -24 + hd, 1, 1, P.mouth);
+      if (nome === 'surpresa') { R(-1, -24, 2, 1, P.mouth); }                        // boca aberta em "O"
+      else { R(-2, -24 + hd, 4, 1, P.teeth); R(-3, -24 + hd, 1, 1, P.mouth); R(2, -24 + hd, 1, 1, P.mouth); }
       // Cartola
       R(-4, -41 + hd, 8, 9, P.hat); R(-3, -41 + hd, 1, 9, P.hatD);
       R(-5, -33 + hd, 10, 1, P.hat); R(-4, -35 + hd, 8, 1, P.hatBand);
@@ -347,7 +358,7 @@ window.GemeoTopDown = (function () {
     try { return quadroInterno(dir, passo, pose); } finally { P.hatBand = faixaAntes; }
   }
   function quadroInterno(dir, passo, pose) {
-    if (pose === 'bracos' || pose === 'reverencia') return spriteGesto(pose);
+    if (pose === 'bracos' || pose === 'reverencia' || pose === 'surpresa') return spriteGesto(pose);
     if (pose === 'sentada') return spriteSentado(dir);
     if (pose === 'maos') return spriteMaos(dir);
     return sprite(dir, passo);

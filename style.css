@@ -14,6 +14,8 @@ h1{font-size:clamp(22px,4vw,32px);margin:0;font-weight:normal}
 .btn-a:active{transform:translateY(3px);box-shadow:0 1px 0 #24121a}
 @media (pointer:coarse){.btn-a{display:block}}
 canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}
+/* a tela do jogo já chega ampliada por número inteiro (ver mostrarNaTela): o navegador só suaviza a redução final */
+#circo{image-rendering:auto}
 .painel{margin:12px 0;padding:12px 15px;background:#1a1320;border:1px solid #3a2a40;border-radius:10px}
 .saida{margin:0;color:var(--accent);font-size:15px;min-height:1.4em}
 .tempo{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0 0;font-size:13px;color:var(--muted)}
