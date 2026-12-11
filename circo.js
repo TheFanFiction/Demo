@@ -997,10 +997,19 @@ const mesa = (() => { // mesa comprida com canecas, pão, bule e uma vela
     return null;
   }), C.out);
   const g = c.getContext('2d');
-  g.fillStyle = C.out; g.fillRect(12, 2, 6, 6); g.fillStyle = C.cream; g.fillRect(13, 3, 4, 4);
-  g.fillStyle = C.out; g.fillRect(25, 3, 10, 5); g.fillStyle = C.straw; g.fillRect(26, 4, 8, 3);
-  g.fillStyle = C.out; g.fillRect(38, 1, 9, 7); g.fillStyle = '#3a5a9a'; g.fillRect(39, 2, 7, 5); g.fillRect(46, 3, 2, 2);
-  g.fillStyle = C.out; g.fillRect(52, 0, 4, 8); g.fillStyle = C.cream; g.fillRect(53, 2, 2, 5); g.fillStyle = C.gold; g.fillRect(53, 0, 2, 2);
+  // vela: base encosta na borda da frente da mesa (linha 9, antes do friso escuro); chama maior, com ponta
+  g.fillStyle = C.out; g.fillRect(13, 3, 5, 7); g.fillStyle = C.cream; g.fillRect(14, 4, 3, 5);
+  g.fillStyle = C.woodD; g.fillRect(15, 1, 1, 2);
+  g.fillStyle = '#f08a24'; g.fillRect(14, 1, 3, 1); g.fillRect(15, 0, 1, 1); g.fillStyle = '#ffd860'; g.fillRect(15, 1, 1, 1);
+  // pão: também encosta na borda da frente; talhos esticados até lá
+  g.fillStyle = C.out; g.fillRect(25, 3, 10, 7); g.fillStyle = C.straw; g.fillRect(26, 4, 8, 5);
+  g.fillStyle = C.strawD; g.fillRect(27, 4, 1, 5); g.fillRect(30, 4, 1, 5); g.fillRect(33, 4, 1, 5);
+  // caneca: corpo contornado e alça fechada com o próprio contorno (em vez de um bloco solto sem borda)
+  g.fillStyle = C.out; g.fillRect(38, 1, 8, 7); g.fillStyle = '#3a5a9a'; g.fillRect(39, 2, 6, 5);
+  g.fillStyle = C.out; g.fillRect(45, 2, 3, 1); g.fillRect(45, 6, 3, 1); g.fillRect(47, 3, 1, 3);
+  g.fillStyle = '#3a5a9a'; g.fillRect(46, 3, 1, 3);
+  g.fillStyle = C.out; g.fillRect(56, 1, 8, 8); // bolo
+  g.fillStyle = C.cream; g.fillRect(57, 2, 6, 3); g.fillStyle = C.strawD; g.fillRect(57, 5, 6, 3); g.fillStyle = C.red; g.fillRect(59, 0, 2, 2);
   return c;
 })();
 const banquinho = contorno(pintar(12, 12, (x, y) => {
@@ -2360,6 +2369,12 @@ function criarTendas() {
   poe(a, toco, 280, 256, [273, 250, 287, 256]); poe(a, toco, 380, 256, [373, 250, 387, 256]);
   poe(a, mesa, 250, 318, [218, 306, 282, 318]);
   poe(a, banquinho, 208, 322, [203, 318, 213, 322]); poe(a, banquinho, 292, 322, [287, 318, 297, 322]);
+  // Bolo em cima da mesa: mesma fala de antes, só a imagem muda (desenhada por código, sem PNG)
+  usoAcao(a, 278, 305, 5, () => {
+    DialogoCirco.iniciar([
+      { fala: 'lalai', texto: 'Bolo? Parece ótimo... mas ainda estou me recuperando da última vez.' }
+    ], { posicao: posicaoDe });
+  });
   // Sentar em volta da fogueira (virada para o fogo) e à mesa (virada para a mesa)
   uso(a, 'sentada', 'cima', false, 330, 286, 1, 20, 12);
   uso(a, 'sentada', 'lado', false, 280, 256, 3, 7); uso(a, 'sentada', 'lado', true, 380, 256, 3, 7);
