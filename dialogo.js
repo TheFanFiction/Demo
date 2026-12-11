@@ -132,10 +132,14 @@ window.DialogoCirco = (function () {
     } else if (!foco) { g.fillRect(x + 8, y + 8, 1, 1); }
     drawPixelText(texto, x + ING_TOCO + 6, y + 4, foco ? ING.tintaFoco : ING.tinta, g);
   }
+  // Outra moldura (opcional, para outras cenas que usam este diálogo — o banquete do Ato IV):
+  //   config.resposta = { altura, toco, desenhar(g, x, y, w, texto, foco, relogio) }
+  // Sem ela, é o ingresso do circo, exatamente como antes.
   function desenharPainel(g, W, H) {
     if (!d || !d.esperandoEscolha) { retangulos = []; return; }
+    const RS = cfg && cfg.resposta, IH = (RS && RS.altura) || ING_H, TOCO = (RS && RS.toco) || ING_TOCO;
     const op = d.passo.opcoes, n = op.length, pc = porColuna(n), cols = Math.ceil(n / pc);
-    const w = Math.max(110, Math.max(...op.map(o => pxTextWidth(o.texto))) + ING_TOCO + 16); // todos do mesmo tamanho
+    const w = Math.max(110, Math.max(...op.map(o => pxTextWidth(o.texto))) + TOCO + 16); // todos do mesmo tamanho
     const x0 = Math.round((W - (cols * w + (cols - 1) * ING_COL_GAP)) / 2);
     retangulos = [];
     op.forEach((o, i) => {
@@ -144,9 +148,9 @@ window.DialogoCirco = (function () {
       const sobe = Math.round((1 - (1 - (1 - k) ** 3)) * 36);
       const col = Math.floor(i / pc), lin = i % pc;
       const x = x0 + col * (w + ING_COL_GAP);
-      const y = H - ING_BAIXO - (pc - lin) * (ING_H + ING_GAP) + ING_GAP + sobe - (i === foco ? 1 : 0);
-      ingresso(g, x, y, w, o.texto, i === foco);
-      retangulos.push([x, y, w, ING_H, i]);
+      const y = H - ING_BAIXO - (pc - lin) * (IH + ING_GAP) + ING_GAP + sobe - (i === foco ? 1 : 0);
+      if (RS) RS.desenhar(g, x, y, w, o.texto, i === foco, relogio); else ingresso(g, x, y, w, o.texto, i === foco);
+      retangulos.push([x, y, w, IH, i]);
     });
   }
 

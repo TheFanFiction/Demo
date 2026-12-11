@@ -497,7 +497,6 @@ const PESC_ALVO = [448, 130], PESC_COMP = 31; // onde a isca cai e o comprimento
 const posBriga = (n, t) => [PESC_ALVO[0] + Math.sin(t * 1.6 + n.semente) * 15 + Math.sin(t * 3.3 + n.semente * 2) * 5,
                             PESC_ALVO[1] + 3 + Math.sin(t * 2.2 + n.semente) * 4];
 function ondinhas(x, y, t, forca) { // anéis abrindo na água em volta da boia ou do peixe
-  if (clima.neveChao > 0.5) return;
   ctx.fillStyle = 'rgba(200,228,246,0.5)';
   for (let j = 0; j < 2; j++) {
     const kk = (t * (0.5 + forca) + j * 0.5) % 1, r = 3 + kk * (8 + 6 * forca);
@@ -507,7 +506,6 @@ function ondinhas(x, y, t, forca) { // anéis abrindo na água em volta da boia 
   ctx.globalAlpha = 1;
 }
 function respingos(x, y, t, forca) { // gotinhas pulando da água
-  if (clima.neveChao > 0.5) return;
   ctx.fillStyle = '#e4f0f8';
   for (let i = 0; i < 6; i++) {
     const ciclo = t * 2.2 + i / 6, p = ciclo % 1, ang = i * 1.05 + Math.floor(ciclo) * 0.7;
@@ -663,7 +661,7 @@ function desenharPescaria(n, t) {
     ctx.fillStyle = p > 0.78 ? PE.varaL : PE.vara;
     ctx.fillRect(Math.round(q * q * hx + 2 * q * p * cx + p * p * tx), Math.round(q * q * hy + 2 * q * p * cy + p * p * ty), 1, 1);
   }
-  if (n.fase === 'brigando' && clima.neveChao <= 0.5) { // a sombra do peixe fisgado, se debatendo debaixo d'água
+  if (n.fase === 'brigando') { // a sombra do peixe fisgado, se debatendo debaixo d'água
     const rabo = Math.sin(t * 9) > 0 ? -1 : 0;
     ctx.fillStyle = 'rgba(14,32,50,0.5)';
     ctx.fillRect(Math.round(ix) - 4, Math.round(iy) + 2, 8, 3); ctx.fillRect(Math.round(ix) + 4, Math.round(iy) + 2 + rabo, 3, 2);
@@ -1510,7 +1508,7 @@ function corda(g, a, ax, ay, bx, by, flecha) {
 }
 // Bandeirinhas balançando ao vento: a ponta vai mais longe que a parte presa na corda; rajadas vêm e vão.
 function desenharBandeiras(t) {
-  const rajada = (1.2 + 0.8 * Math.sin(t * 0.45) + 0.5 * Math.sin(t * 1.3)) * (area.coberta ? 1 : 1 + 0.9 * precip()); // mais vento com chuva/neve
+  const rajada = (1.2 + 0.8 * Math.sin(t * 0.45) + 0.5 * Math.sin(t * 1.3)) * (area.coberta ? 1 : 1 + 0.9 * precip()); // mais vento com chuva
   for (const [x, y, cor, fase] of area.bandeiras) {
     const amp = rajada * Math.sin(t * 2.6 + fase + x * 0.02);
     const off = r => Math.round(amp * r / 5);
@@ -1556,7 +1554,7 @@ function criarPraca() {
     for (const ty of [152, 342]) { g.beginPath(); g.ellipse(565, ty, 50, 6, 0, 0, Math.PI * 2); g.fill(); }
     g.beginPath(); g.ellipse(320, 210, 22, 7, 0, 0, Math.PI * 2); g.fill();
   }
-  // Cercas baixas da praça: desenhadas no chão e de novo numa camada que fica por cima da neve acumulada
+  // Cercas baixas da praça, desenhadas no chão
   const cercas = g => {
     const cercaV = (y0, y1) => {
       g.fillStyle = C.woodD; g.fillRect(37, y0, 6, y1 - y0);
@@ -1572,7 +1570,7 @@ function criarPraca() {
     };
     cercaH(0, 140); cercaH(500, 640);
   };
-  cercas(a.chao.getContext('2d')); a.sobreNeve = mk(W, H, cercas);
+  cercas(a.chao.getContext('2d'));
   a.objetos.push({ img: lonaGrande, x: 140, y: -8, base: 94 });
   for (const [x, y] of LONA_LAMPADAS) a.lampadas.push([140 + x, -8 + y]);
   a.colisoes.push([140, 36, 298, 95], [342, 36, 500, 95]);
@@ -1674,9 +1672,9 @@ function criarEntrada() {
       }
     };
     cartaz(44, 'estrela'); cartaz(412, 'aro'); cartaz(592, 'jabuti');
-    // Cordas vermelhas da fila (também por cima da neve acumulada)
+    // Cordas vermelhas da fila
     const cordasFila = g => { for (const x of [296, 344]) { g.fillStyle = C.out; g.fillRect(x - 1, 161, 3, 92); g.fillStyle = '#b02a30'; g.fillRect(x, 161, 1, 92); } };
-    cordasFila(g); a.sobreNeve = mk(W, H, cordasFila);
+    cordasFila(g);
   }
   for (const ax of [286, 354]) poe(a, postoArco, ax, 104, [ax - 5, 92, ax + 5, 104]);
   a.colisoes.push([0, 40, 282, 100], [358, 40, 640, 100]); // paliçada
@@ -1778,14 +1776,14 @@ function criarJabutis() {
     const g = a.chao.getContext('2d');
     desenharPalicada(g, 0, 640);
     // Laterais do cercado (as partes de cima e de baixo são objetos, ordenados pela altura)
-    const laterais = g => { // também redesenhadas por cima da neve acumulada
+    const laterais = g => {
       const cercaV = (x, y0, y1) => {
         g.fillStyle = C.woodD; g.fillRect(x - 3, y0, 6, y1 - y0); g.fillStyle = C.wood; g.fillRect(x - 2, y0, 4, y1 - y0);
         for (let y = y0; y < y1; y += 16) { g.fillStyle = C.out; g.fillRect(x - 5, y, 10, 9); g.fillStyle = C.woodL; g.fillRect(x - 4, y + 1, 8, 3); g.fillStyle = C.wood; g.fillRect(x - 4, y + 4, 8, 4); }
       };
       cercaV(150, 150, 318); cercaV(470, 150, 206); cercaV(470, 238, 318); // abertura do cercado no lado leste
     };
-    laterais(g); a.sobreNeve = mk(W, H, laterais);
+    laterais(g);
     tabuleta(g, 'JABUTIS', 236, 67); // placa pregada na paliçada
     g.fillStyle = 'rgba(20,8,10,0.4)';
     for (const [x, y, rx] of [[318, 184, 22], [398, 184, 22], [420, 290, 20]]) { g.beginPath(); g.ellipse(x, y, rx, 5, 0, 0, Math.PI * 2); g.fill(); }
@@ -1815,16 +1813,14 @@ function criarJabutis() {
   }
   a.saidas = [{ nome: 'Praça central', zona: [630, 188, 700, 252], destino: 'praca', chegada: [64, 222, 'lado', false] }];
   a.alto = mk(W, H, g => { corda(g, a, 510, 141, 110, 151, 46); }); // varal de luzes sobre o cercado
-  // Laguinho: perto da margem, o A joga uma pedrinha na água (de qualquer lado; com o lago congelado, não)
+  // Laguinho: perto da margem, o A joga uma pedrinha na água (de qualquer lado)
   a.usoLivre = (x, y) => {
-    if (clima.neveChao > 0.5) return null;
     const ex = (x - LAGO.cx) / (LAGO.rx + 24), ey = (y - LAGO.cy) / (LAGO.ry + 22);
     return ex * ex + ey * ey <= 1 ? { acao: jogarPedra, cx: x, fy: y } : null;
   };
   // Na água: reflexos automáticos (a Lalai e os jabutis aparecem de ponta-cabeça a partir dos pés, ondulando,
   // só onde a imagem cai dentro da água) e as ondinhas das pedras
   a.sobreChao = t => {
-    if (clima.neveChao > 0.5) return; // lago congelado
     const k = Math.sqrt(LAGO.agua);
     ctx.save(); ctx.beginPath(); ctx.ellipse(LAGO.cx, LAGO.cy, LAGO.rx * k, LAGO.ry * k, 0, 0, Math.PI * 2); ctx.clip();
     const refletir = (img, x, y, esquerda, ox, oy) => {
@@ -1854,7 +1850,7 @@ function criarJabutis() {
     }
     ctx.restore();
   };
-  // De dia, borboletas voando sobre o jardim e o laguinho; somem à noite e com chuva ou neve
+  // De dia, borboletas voando sobre o jardim e o laguinho; somem à noite e com chuva
   const CORES_BORBOLETA = ['#f0b43c', '#ffffff', '#e8a0b0', '#7ab8e8', '#e2602a'];
   a.efeitos = t => {
     const qtas = Math.round(6 * (1 - tempo.noite) * (1 - precip()));
@@ -1898,7 +1894,7 @@ function jabutiLivre(n, x, y) {
   for (const o of area.npcs) if (o !== n && cruza(o.x - (o.hw || 6), o.y - 5, o.x + (o.hw || 6), o.y)) return false;
   return !cruza(jog.x - 5, jog.y - 4, jog.x + 5, jog.y);
 }
-// Com chuva ou neve, cada jabuti vai para a frente de uma das casinhas e se encolhe no casco até o tempo abrir
+// Com chuva, cada jabuti vai para a frente de uma das casinhas e se encolhe no casco até o tempo abrir
 const ABRIGOS = [[306, 198], [330, 198], [386, 198], [410, 198], [358, 204]];
 function atualizarJabuti(n, dt) {
   if (n.voltando) return;                 // voltando para o cercado: anda reto, sem se encolher (rotinaJabutisVoltando)
@@ -1954,6 +1950,43 @@ const GEMEO_PONTOS = [
   { x: 160, y: 260, acao: 'parar', dir: 'lado', esq: false, durMin: 1, durMax: 3 },     // passear ao sul
   { x: 330, y: 200, acao: 'parar', dir: 'cima', esq: false, durMin: 2, durMax: 4 },     // olhando as tendas
 ];
+// Um ponto de parada está tomado se alguém já está nele OU já está indo para ele (pedido do usuário, 2026-12-11: no
+// picadeiro o gêmeo e a Viajante escolhiam o mesmo lugar, se trombavam e ficavam presos alguns segundos)
+function destinoDe(o) {
+  if (o === VIAJANTE_NPC) return VIAJ_LIVRE.alvo;
+  if (o === BOBINSKY_NPC) return o.passeio;
+  return o === GEMEO_NPC && o.estado === 'andando' ? o.alvo : null;
+}
+function pontoTomado(n, p, gente) {
+  return gente.some(o => {
+    if (o === n) return false;
+    if (Math.hypot(o.x - p.x, o.y - p.y) < 18) return true;
+    const t = destinoDe(o);
+    return !!(t && Math.hypot(t.x - p.x, t.y - p.y) < 18);
+  });
+}
+// Quando dois que estão andando se trombam, um dá passagem: sai um pouco para o lado do caminho do outro e espera.
+// Quem cede: a Viajante para o gêmeo, o gêmeo para o Bobinsky verdadeiro (os outros cedem para todos)
+const prioridadeAndar = o => o === BOBINSKY_NPC ? 3 : o === GEMEO_NPC ? 2 : o === VIAJANTE_NPC ? 1 : 0;
+function darPassagem(n, dt) {
+  const o = n.cedeA; n.cede -= dt; n.progT = 0;
+  const alvo = o.trilha && o.trilha[o.trilhaI];
+  let mx = alvo ? alvo[0] - o.x : n.x - o.x, my = alvo ? alvo[1] - o.y : n.y - o.y;
+  const md = Math.hypot(mx, my) || 1; mx /= md; my /= md;
+  const lado = (-my * (n.x - o.x) + mx * (n.y - o.y)) >= 0 ? 1 : -1;            // fica do lado onde já está
+  const px = -my * lado, py = mx * lado, passo = n.vel * dt * 0.8;
+  const nx = n.x + px * passo, ny = n.y + py * passo;
+  const longe = Math.abs(-my * (n.x - o.x) + mx * (n.y - o.y)) > 16;              // já saiu da frente: só espera
+  if (!longe && gemeoLivre(n, nx, ny)) { n.x = nx; n.y = ny; n.andando = true; n.anim += dt; }
+  else n.andando = false;
+  viraPara(n, o.x - n.x, o.y - n.y);
+  if (n.cede <= 0) { n.cedeA = null; n.contornaDe = null; }
+}
+// Quem está fechando a passagem no ponto (x, y), se for outra pessoa
+function genteNaFrente(n, x, y) {
+  const A = AREAS[n.area || 'tendas'];
+  return A.npcs.find(o => o !== n && x - 6 < o.x + (o.hw || 6) && x + 6 > o.x - (o.hw || 6) && y - 5 < o.y && y > o.y - 5) || null;
+}
 function gemeoLivre(n, x, y) {
   const A = AREAS[n.area || 'tendas'];
   const [lx0, ly0, lx1, ly1] = A.limites;
@@ -2081,9 +2114,13 @@ function andarPara(n, x, y, dt) {
     return false;
   }
   if (d < 1.5) { n.trilhaI++; if (n.trilhaI >= n.trilha.length) { n.trilha = null; return true; } return false; }
+  if (n.cede > 0 && n.cedeA) { darPassagem(n, dt); return false; }
   const passo = Math.min(d, n.vel * dt), x0 = n.x, y0 = n.y;
-  if (gemeoLivre(n, n.x + dx / d * passo, n.y + dy / d * passo)) { n.x += dx / d * passo; n.y += dy / d * passo; }
+  if (gemeoLivre(n, n.x + dx / d * passo, n.y + dy / d * passo)) { n.x += dx / d * passo; n.y += dy / d * passo; n.contornaDe = null; }
   else if ((n.preso || 0) > 0.25) {                      // alguém parado na frente: passo de lado
+    const o = genteNaFrente(n, n.x + dx / d * passo, n.y + dy / d * passo);
+    if (o && o.trilha && prioridadeAndar(n) < prioridadeAndar(o) && !(o.cede > 0)) { n.cede = 0.9; n.cedeA = o; n.preso = 0; return false; }
+    if (o && n.contornaDe !== o) { n.contornaDe = o; n.contorna = (-dy * (o.x - n.x) + dx * (o.y - n.y)) > 0 ? -1 : 1; }  // uma vez por trombada
     const lado = n.contorna || (n.contorna = Math.random() < 0.5 ? 1 : -1);
     const sx = -dy / d * lado * passo, sy = dx / d * lado * passo;
     if (gemeoLivre(n, n.x + sx, n.y + sy)) { n.x += sx; n.y += sy; } else n.contorna = -lado;
@@ -2109,7 +2146,7 @@ function atualizarGemeo(n, dt) {
       const pontos = n.pontos || GEMEO_PONTOS, gente = AREAS[n.area || 'tendas'].npcs;
       do { p = pontos[Math.floor(Math.random() * pontos.length)]; tentativas++; }
       while (tentativas < 10 && ((n.alvo && p.x === n.alvo.x && p.y === n.alvo.y)
-        || gente.some(o => o !== n && Math.hypot(o.x - p.x, o.y - p.y) < 16)
+        || pontoTomado(n, p, gente)
         || (n.ignoraJabutis && gente.some(o => o.tipo === 'jabuti' && Math.hypot(o.x - p.x, o.y - p.y) < 40))));
       n.ordem = undefined;                                        // levanta: volta a ser desenhado pelos pés
       n.livres = [];
@@ -2232,6 +2269,7 @@ function gemeoAnda(n, pt, dt) { return andarPara(n, pt[0], pt[1], dt); }
 function rotinaGemeo(n, dt) {
   if (!n) return;
   if (n.conversa) { n.andando = false; n.anim = 0; return; } // conversando com a Lalai: fica parado
+  if (n.noPortao) return;                                     // no arco da entrada, esperando a despedida (ver gemeoNoPortao)
   const quer = GEMEO_HORA(tempo.hora);
   if (!n.rota) {
     if (quer !== n.atividade) {
@@ -2719,7 +2757,7 @@ const DEP_VAGAS = [
 ];
 function criarDeposito() {
   const a = novaArea('deposito', 'Depósito', [32, 118, 608, 356]);
-  a.coberta = true;      // barracão fechado: não entra chuva nem neve
+  a.coberta = true;      // barracão fechado: não entra chuva
   a.escuro = 0.56;       // a luz da hora chega abafada aqui dentro
   a.vinhetaExtra = 0.18; // e as beiradas ficam mais fechadas
   const PAREDE = [66, 52, 42], PAREDE_D = [40, 32, 26], TABUA = [80, 62, 46], TABUA_D = [50, 38, 30], PO = [152, 144, 128];
@@ -2839,7 +2877,7 @@ const noDeck = (x, y) => (y >= DECK.y0 && y < DECK.y1 && x >= DECK.x0 && x < DEC
   || (y >= DECK.y1 && y < DECK.py1 && x >= DECK.px0 && x < DECK.px1);
 function criarDeck() {
   const a = novaArea('deck', 'Deck de pesca', [20, 140, 620, 352]);
-  a.topoChao = 0; // não tem paliçada: com neve, o branco começa no alto da tela
+  a.topoChao = 0; // não tem paliçada: com chuva, o chão molhado começa no alto da tela
   const CAM = [[332, 360, 330, 256]];
   a.chao = pintar(W, H, (x, y) => {
     const n = hash(x >> 1, y >> 1), v = 0.92 + 0.16 * n;
@@ -2882,10 +2920,6 @@ function criarDeck() {
       g.fillStyle = C.woodD; g.fillRect(px, py, 5, 7); g.fillStyle = C.woodL; g.fillRect(px, py, 5, 1);
     }
   }
-  a.sobreNeve = mk(W, H, g => { // com neve, o deck continua à vista: é por onde se anda
-    g.drawImage(a.chao, DECK.x0, DECK.y0, DECK.x1 - DECK.x0, DECK.y1 - DECK.y0, DECK.x0, DECK.y0, DECK.x1 - DECK.x0, DECK.y1 - DECK.y0);
-    g.drawImage(a.chao, DECK.px0, DECK.y1, DECK.px1 - DECK.px0, DECK.py1 - DECK.y1, DECK.px0, DECK.y1, DECK.px1 - DECK.px0, DECK.py1 - DECK.y1);
-  });
   // A água e a margem de lá não se atravessam; só o deck avança sobre o rio
   a.colisoes.push([0, 0, 640, DECK.y0],
     [0, DECK.y0, DECK.x0, DECK.y1], [DECK.x1, DECK.y0, 640, DECK.y1],
@@ -3036,9 +3070,8 @@ function criarDeck() {
   };
   a.saidas = [{ nome: 'Tendas', zona: [PORTAO[0], 348, PORTAO[1], 400], destino: 'tendas', chegada: [332, 112, 'baixo'] }];
   a.alto = mk(W, H);
-  // A correnteza e os peixes ficam embaixo de tudo, na água (com o rio congelado, some tudo)
+  // A correnteza e os peixes ficam embaixo de tudo, na água
   a.sobreChao = t => {
-    if (clima.neveChao > 0.5) return;
     const foraDoDeck = (x0, x1, y) => {
       if (y < DECK.y0 || y >= DECK.py1) return true;
       const [d0, d1] = y < DECK.y1 ? [DECK.x0, DECK.x1] : [DECK.px0, DECK.px1];
@@ -3065,7 +3098,7 @@ function criarDeck() {
   // a vara só aparece quando ele está de fato pescando (de noite ele nem está aqui)
   a.efeitos = t => { if (PESCADOR.local === 'deck' && !PESCADOR.viagem) desenharPescaria(PESCADOR, t); efeitosDoRio(t); };
   const efeitosDoRio = t => {
-    const quantas = Math.round(5 * (1 - tempo.noite) * (1 - precip()) * (clima.neveChao > 0.5 ? 0 : 1));
+    const quantas = Math.round(5 * (1 - tempo.noite) * (1 - precip()));
     for (let i = 0; i < quantas; i++) {
       const x = Math.round(130 + (i * 97) % 380 + Math.sin(t * 0.8 + i * 1.9) * 42);
       const y = Math.round(RIO.y1 - 96 + (i * 41) % 74 + Math.cos(t * 1.1 + i * 2.3) * 12);
@@ -3202,7 +3235,7 @@ function comecarMissaoJabutis() {
 // jogo principal). missaoJabutis: null (ainda não falou com ele) → 'apresentada' (parte 1 vista) → 'recusada' ou
 // 'aceita'. A recusa acontece na parte 2 (ainda não escrita): recusando, a Lalai fica livre pelo circo e, para voltar
 // à história, procura o Bobinsky de manhã nos jabutis (regra do usuário, 2026-12-03).
-const historia = { encontroGemeo: false, missaoJabutis: null, bussola: false, contou: false };
+const historia = { encontroGemeo: false, missaoJabutis: null, bussola: false, contou: false, despedida: false };
 // ---- Missão dos Robsons (parte jogável). A Viajante sai da praça e vai ver o picadeiro; lá a Lalai precisa
 // prender a atenção dela por tempo suficiente para pôr um Robson na mochila sem que ela perceba.
 // estado (depois de chegar): 'sentada' | 'descendo' (banco → escadinha) | 'indo' (correndo até o canhão) |
@@ -3367,6 +3400,15 @@ function pontosViajante(id) {
   return (p || []).filter(q => q.acao === 'parar' || q.acao === 'maos');   // só pontos em pé (sentar exige o móvel)
 }
 const sorteia = lista => lista[Math.floor(Math.random() * lista.length)];
+// De manhã a Viajante não vai à área dos jabutis: é quando o gêmeo fica lá e as conversas com a Lalai acontecem
+// (pedido do usuário, 2026-12-11: ela entrava no meio do diálogo). Também não entra enquanto houver conversa lá.
+const viajanteEvitaJabutis = () => ehManha() || !!(GEMEO_NPC && GEMEO_NPC.conversa && GEMEO_NPC.area === 'jabutis');
+const VIAJ_SEM_JABUTIS = ['praca', 'tendas', 'picadeiro'];
+function viajanteSaiDosJabutis(n, L) {                       // está lá (ou indo para lá) quando não pode: vai embora
+  if (n.area === 'jabutis') {
+    L.destino = sorteia(VIAJ_SEM_JABUTIS); L.rota = gemeoRota('jabutis', L.destino); L.perna = 0; L.ponto = 0; L.alvo = null; n.trilha = null;
+  } else { L.rota = null; L.destino = null; L.alvo = null; n.trilha = null; }  // estava a caminho: fica onde está
+}
 function viajanteDorme(n) {                                    // entrou na tenda: some até de manhã
   pescadorNaArea(n, null); n.area = null; n.andando = false; n.trilha = null;
   Object.assign(VIAJ_LIVRE, { rota: null, alvo: null, dormindo: true, indoDormir: false });
@@ -3382,18 +3424,25 @@ function viajanteNaHora(hora) {
   if (viajanteNoite(hora)) { if (!VIAJ_LIVRE.dormindo) viajanteDorme(n); }
   else if (VIAJ_LIVRE.dormindo) viajanteAcorda(n);
   else if (VIAJ_LIVRE.indoDormir) { VIAJ_LIVRE.indoDormir = false; VIAJ_LIVRE.rota = null; }
+  if (!viajanteNoite(hora) && hora >= 7 && hora < 12 && !VIAJ_LIVRE.dormindo && (n.area === 'jabutis' || VIAJ_LIVRE.destino === 'jabutis')) {
+    const p = sorteia(pontosViajante('praca'));
+    pescadorNaArea(n, 'praca'); n.area = 'praca'; n.x = p.x; n.y = p.y; n.andando = false; n.trilha = null;
+    Object.assign(VIAJ_LIVRE, { rota: null, alvo: null, destino: null });
+  }
 }
 function rotinaViajanteLivre(n, dt) {
   if (!n || viajanteNaMissao() || corte) return;
   const L = VIAJ_LIVRE, noite = viajanteNoite(tempo.hora);
   if (L.dormindo) { if (!noite) viajanteAcorda(n); return; }
   if (noite && !L.indoDormir) {                                // anoiteceu: vai para a tenda
-    L.indoDormir = true; L.alvo = null; L.perna = 0; L.ponto = 0; n.trilha = null;
+    L.indoDormir = true; L.alvo = null; L.destino = null; L.perna = 0; L.ponto = 0; n.trilha = null;
     L.rota = (n.area === 'tendas' ? [] : gemeoRota(n.area, 'tendas')).concat([{ pts: VIAJ_ATE_PORTA }, { some: true }]);
   } else if (!noite && L.indoDormir) { L.indoDormir = false; L.rota = null; }   // amanheceu antes de chegar
+  if (!L.indoDormir && viajanteEvitaJabutis() && (L.destino === 'jabutis' || (n.area === 'jabutis' && !(L.rota && L.destino !== 'jabutis'))))
+    viajanteSaiDosJabutis(n, L);
   if (L.rota) {                                              // indo para outra área (ou para a tenda)
     const perna = L.rota[L.perna];
-    if (!perna) { L.rota = null; L.alvo = null; L.trocaT = 35 + Math.random() * 30; return; }
+    if (!perna) { L.rota = null; L.alvo = null; L.destino = null; L.trocaT = 35 + Math.random() * 30; return; }
     if (perna.some) { viajanteDorme(n); return; }
     if (perna.troca) { pescadorNaArea(n, perna.troca); n.area = perna.troca; n.x = perna.em[0]; n.y = perna.em[1]; n.trilha = null; L.perna++; L.ponto = 0; return; }
     const pt = perna.pts[L.ponto];
@@ -3407,11 +3456,12 @@ function rotinaViajanteLivre(n, dt) {
     else return;
   }
   if (L.trocaT <= 0) {                                       // hora de ir para outra área
-    L.rota = gemeoRota(n.area, sorteia(VIAJ_AREAS.filter(id => id !== n.area))); L.perna = 0; L.ponto = 0; n.trilha = null;
+    L.destino = sorteia(VIAJ_AREAS.filter(id => id !== n.area && !(id === 'jabutis' && viajanteEvitaJabutis())));
+    L.rota = gemeoRota(n.area, L.destino); L.perna = 0; L.ponto = 0; n.trilha = null;
     return;
   }
   const gente = AREAS[n.area].npcs;
-  const pts = pontosViajante(n.area).filter(q => Math.hypot(q.x - n.x, q.y - n.y) > 30 && !gente.some(o => o !== n && Math.hypot(o.x - q.x, o.y - q.y) < 18));
+  const pts = pontosViajante(n.area).filter(q => Math.hypot(q.x - n.x, q.y - n.y) > 30 && !pontoTomado(n, q, gente));
   if (pts.length) L.alvo = sorteia(pts); else n.andando = false;
 }
 // Onde fica o balão de cada um que fala nas cenas da missão
@@ -3548,21 +3598,17 @@ function vigiarHoraDeContar() {
       detalhe: 'O Bobinsky só fica com os jabutis de manhã. Dá para esperar o tempo passar ou dormir: na porta de qualquer tenda, escolha a hora de acordar.' });
   } else if (ehManha() && historia.pedeDormir) { historia.pedeDormir = false; Objetivos.concluir('dormir'); }
 }
-// Bússola desenhada aqui mesmo (não existe imagem no projeto): caixa dourada, mostrador escuro e agulha vermelha
-const bussolaSprite = (() => {
-  const c = mk(16, 16, g => {
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const dx = x - 7.5, dy = y - 8.5, d = Math.hypot(dx, dy);
-      if (d > 7) continue;
-      g.fillStyle = d > 6 ? '#8a6a1e' : d > 5 ? '#e8b43c' : d > 4.2 ? '#f6d57a' : '#1c1a26';
-      g.fillRect(x, y, 1, 1);
-    }
-    g.fillStyle = '#b8323a'; g.fillRect(7, 5, 1, 4); g.fillRect(8, 6, 1, 3);
-    g.fillStyle = '#f0e0b0'; g.fillRect(7, 9, 1, 3); g.fillRect(6, 9, 1, 2);
-    g.fillStyle = '#e8b43c'; g.fillRect(6, 0, 4, 2); g.fillRect(7, 2, 2, 1);
-  });
-  return contorno(c, C.out);
-})();
+// Bússola das fendas (aprovada em 11/12): o desenho fica em ../comum/bussola.js, o mesmo do Ato IV. Parada (o
+// ícone de "Objetos") fica apagada; na mão da Lalai ela acorda (a agulha procura e trava; o rasgo e a ponta acendem).
+const bussolaSprite = BussolaFendas.desenhar(BussolaFendas.ANG_PARADA, 0, 0);
+const bussolaViva = { ang: 70, vel: 0 };
+function desenharBussolaViva(bx, by, t) {
+  // a agulha é uma mola: procura nos primeiros segundos e depois trava na direção da fenda
+  const alvo = t < 1.6 ? BussolaFendas.ANG_PARADA + 70 * Math.sin(t * 2.3) + 30 * Math.sin(t * 5.1) : BussolaFendas.ANG_PARADA;
+  bussolaViva.vel += ((alvo - bussolaViva.ang) * 30 - bussolaViva.vel * 6) / 60; bussolaViva.ang += bussolaViva.vel / 60;
+  const brilho = Math.min(1, t / 0.6) * (0.7 + 0.3 * Math.sin(t * 3.2));
+  ctx.drawImage(BussolaFendas.desenhar(bussolaViva.ang, brilho, t), bx - BussolaFendas.CX, by - BussolaFendas.CY);
+}
 const imgBussola = bussolaSprite.toDataURL();
 // Ícone do ingresso no quadro "Objetos": a arte grande (assets/images/ticket.png) vira borrão nesse tamanho, então o
 // ícone é um ingresso simples em pixel art — vermelho, recortes redondos nas laterais, borda creme, picote, canhoto
@@ -3671,13 +3717,32 @@ function andaLalaiAte(tx, ty, aoChegar, G, gx, gy) {
 }
 // O Bobinsky verdadeiro vem da praça pela trilha do leste (de fora da tela), entra pela abertura do cercado e para ao
 // lado do irmão, de frente para a câmera
+// O lugar precisa estar livre do cenário E de gente (nenhum Robson em cima) e ter caminho desde a trilha do leste
+// (pedido do usuário, 2026-12-11: ele não pode ficar preso antes de chegar ao lado do irmão)
+const ENTRADA_BOBINSKY = [600, 222];
 function lugarDoBobinsky(G) {
-  const A = AREAS.jabutis;
-  for (const [dx, dy] of [[30, 0], [-30, 0], [32, -8], [-32, -8], [36, 6], [-36, 6], [26, -16], [-26, -16], [44, 0], [-44, 0]]) {
-    const x = G.x + dx, y = G.y + dy;
-    if (cenarioLivre(G, A, x, y, false) && Math.hypot(x - jog.x, y - jog.y) > 22) return [x, y];
-  }
-  return [G.x + 30, G.y];
+  const A = AREAS.jabutis, B = { livres: [] };
+  const cabe = (x, y, gente) => cenarioLivre(B, A, x, y, gente) && cenarioLivre(G, A, x, y, false);
+  const candidatos = [[30, 0], [-30, 0], [32, -8], [-32, -8], [36, 6], [-36, 6], [26, -16], [-26, -16], [44, 0], [-44, 0]]
+    .map(([dx, dy]) => [G.x + dx, G.y + dy]).filter(([x, y]) => Math.hypot(x - jog.x, y - jog.y) > 22);
+  for (const [x, y] of candidatos)
+    if (cabe(x, y, true) && acharCaminho((px, py) => cabe(px, py, false), ENTRADA_BOBINSKY[0], ENTRADA_BOBINSKY[1], x, y)) return [x, y];
+  const so = candidatos.find(([x, y]) => cabe(x, y, false));
+  return so || [G.x + 30, G.y];
+}
+// Enquanto ele vem, o lugar fica guardado: os Robsons desviam dele (é uma colisão só para os outros; ele a atravessa)
+function reservarLugarBobinsky(b) {
+  const r = [b.lugar[0] - 8, b.lugar[1] - 6, b.lugar[0] + 8, b.lugar[1] + 1];
+  AREAS.jabutis.colisoes.push(r); b.reserva = r; b.livres = [r];
+}
+function soltarReservaBobinsky(b) {
+  if (!b || !b.reserva) return;
+  const i = AREAS.jabutis.colisoes.indexOf(b.reserva); if (i >= 0) AREAS.jabutis.colisoes.splice(i, 1);
+  b.reserva = null; b.livres = [];
+}
+function bobinskyChegou(b) {
+  b.x = b.lugar[0]; b.y = b.lugar[1]; b.chegou = true; b.andando = false; b.dir = 'baixo'; b.esquerda = false;
+  b.trilha = null; b.passagem = null; soltarReservaBobinsky(b);
 }
 function andarBobinsky(dt) {
   const b = BOBINSKY_NPC; if (!b) return;
@@ -3694,8 +3759,29 @@ function andarBobinsky(dt) {
     b.passeio = pts[Math.floor(Math.random() * pts.length)];
     return;
   }
-  if (b.x > 600) { b.x -= b.vel * dt; b.andando = true; b.anim += dt; b.dir = 'lado'; b.esquerda = true; return; } // ainda na trilha
-  if (andarPara(b, b.lugar[0], b.lugar[1], dt)) { b.chegou = true; b.andando = false; b.dir = 'baixo'; b.esquerda = false; }
+  if (b.x > ENTRADA_BOBINSKY[0]) { b.x -= b.vel * dt; b.andando = true; b.anim += dt; b.dir = 'lado'; b.esquerda = true; return; } // ainda na trilha
+  if (b.passagem) {                                       // passando por quem fechou o caminho: só o cenário conta
+    const pt = b.passagem[0];
+    if (!pt) { bobinskyChegou(b); return; }
+    const dx = pt[0] - b.x, dy = pt[1] - b.y, d = Math.hypot(dx, dy);
+    if (d < 1.5) { b.passagem.shift(); return; }
+    const passo = Math.min(d, b.vel * dt);
+    b.x += dx / d * passo; b.y += dy / d * passo; b.andando = true; b.anim += dt; viraPara(b, dx, dy);
+    return;
+  }
+  // anda desviando de quem estiver no caminho (andarPara); se em 1,6 s não chegar mais perto do lugar — um Robson
+  // parado olhando a Lalai, alguém na passagem —, segue mesmo assim pelo caminho do cenário, em vez de travar
+  const chegou = andarPara(b, b.lugar[0], b.lugar[1], dt), dist = Math.hypot(b.x - b.lugar[0], b.y - b.lugar[1]);
+  if (dist < (b.melhor === undefined ? Infinity : b.melhor) - 0.5) { b.melhor = dist; b.semAvanco = 0; } else b.semAvanco = (b.semAvanco || 0) + dt;
+  if (chegou && dist < 3) { bobinskyChegou(b); return; }
+  if (chegou || b.semAvanco > 1.6) {
+    const A = AREAS.jabutis, de = [b.x, b.y];
+    const caminho = acharCaminho((x, y) => cenarioLivre(b, A, x, y, true), de[0], de[1], b.lugar[0], b.lugar[1])
+      || acharCaminho((x, y) => cenarioLivre(b, A, x, y, false), de[0], de[1], b.lugar[0], b.lugar[1]) || [];
+    const u = caminho[caminho.length - 1];
+    if (!u || u[0] !== b.lugar[0] || u[1] !== b.lugar[1]) caminho.push(b.lugar.slice());
+    b.passagem = caminho; b.trilha = null;
+  }
 }
 function gemeoConversaPerto() {
   const G = GEMEO_NPC;
@@ -3727,6 +3813,7 @@ function contarAoGemeo() {
       andando: true, anim: 0, ox: GEMEO_OX + 1, oy: GEMEO_OY + 1, rx: 8, vel: 40, area: 'jabutis', livres: [], hw: 7,
       chegou: false, lugar: lugarDoBobinsky(G) };
     AREAS.jabutis.npcs.push(BOBINSKY_NPC);
+    reservarLugarBobinsky(BOBINSKY_NPC);
   };
   DialogoCirco.iniciar([
     { acao: () => { olha(G, jog); olha(jog, G); } },
@@ -3787,10 +3874,10 @@ function contarAoGemeo() {
     aoTerminar: () => {
       G.conversa = false; G.gesto = null; G.espera = 2; saidaEspera = 0.3;
       historia.contou = true; mostraBussola = null;
-      if (BOBINSKY_NPC) { BOBINSKY_NPC.chegou = true; BOBINSKY_NPC.trilha = null; BOBINSKY_NPC.andando = false; BOBINSKY_NPC.espera = 1.5; }
+      if (BOBINSKY_NPC) { soltarReservaBobinsky(BOBINSKY_NPC); BOBINSKY_NPC.passagem = null; BOBINSKY_NPC.chegou = true; BOBINSKY_NPC.trilha = null; BOBINSKY_NPC.andando = false; BOBINSKY_NPC.espera = 1.5; }
       Objetivos.concluir('contar');
       Objetivos.definir({ id: 'fenda', texto: 'Siga a direção que a bússola aponta',
-        detalhe: 'Ela aponta para as fendas entre os mundos. Nem toda fenda é segura.' });
+        detalhe: 'Ela aponta para as fendas entre os mundos. Nem toda fenda é segura. Segure B (no tablet, o botão da bússola) para ver para onde ela aponta.' });
     }
   });
 }
@@ -3825,6 +3912,324 @@ function voltarAoGemeo() {
       }
     }
   });
+}
+// ================================================================ SAÍDA DO ATO III: A FENDA (2026-12-11)
+// Onde (o usuário deixou a escolha comigo, 2026-12-11): FORA do portão de entrada, entre os pinheiros escuros do sul.
+// A Outra Mãe não alcança o lado de dentro do circo, então a fenda para o território dela não abre lá dentro; e o
+// gêmeo não consegue sair do perímetro: ele acompanha a Lalai até o arco da entrada e fica na linha do portão.
+// Ali os dois se despedem (falas aprovadas pelo usuário em 2026-12-11; só o gêmeo, o Bobinsky fica nos jabutis).
+// Depois: a bússola gira forte na mão dela, o rasgo de luz abre entre as árvores (o mesmo da ruptura do Ato IV,
+// territorio.js), ela entra, clarão violeta e preto. Retorno do usuário (2026-12-11): SEM letreiro de fim de ato e SEM
+// abrir o Ato IV — alguns instantes de preto em silêncio e só o texto de abertura do Ato IV (a chamada da Outra Mãe);
+// o ato não começa sozinho.
+const FENDA = { area: 'entrada', x: 366, y: 334 };      // pé do rasgo: à direita do caminho, junto dos pinheiros
+const PORTAO_GEMEO = [320, 102];                        // o gêmeo na linha do arco: daqui ele não passa
+let fenda = null;                                       // { t, chama }: o rasgo aberto (chama: a Lalai entrando)
+let fimDoAto = null;                                    // { t, chamada }: clarão, preto em silêncio e a chamada
+// Com a bússola explicada, ao chegar na entrada o gêmeo já está no arco: veio acompanhando a Lalai até o portão
+function gemeoNoPortao() {
+  const G = GEMEO_NPC;
+  pescadorNaArea(G, FENDA.area); G.area = FENDA.area; G.rota = null; G.noPortao = true; G.conversa = false;
+  G.x = PORTAO_GEMEO[0]; G.y = PORTAO_GEMEO[1]; G.dir = 'baixo'; G.esquerda = false;
+  G.andando = false; G.estado = 'parado'; G.pose = null; G.gesto = null; G.alvo = null; G.livres = []; G.ordem = undefined; G.trilha = null;
+  // ela chega uns passos à frente dele (senão o balãozinho do A e a bússola erguida ficam em cima do rosto dele)
+  if (area.id === FENDA.area && Math.abs(jog.x - G.x) < 30 && jog.y < G.y + 30) jog.y = G.y + 30;
+}
+// Perto dele, o A começa a despedida (como as outras conversas com o gêmeo): não dispara sozinha, para ninguém
+// terminar o ato sem querer só por passar pela entrada
+function despedidaPerto() {
+  const G = GEMEO_NPC;
+  if (!G.noPortao || historia.despedida || area.id !== FENDA.area || G.area !== FENDA.area) return null;
+  if (DialogoCirco.ativo() || jog.acao || jog.carrega || Math.hypot(jog.x - G.x, jog.y - G.y) > 70) return null;
+  return { acao: () => {
+    G.conversa = true;
+    andaLalaiAte(G.x, G.y + CONVERSA_DY, despedirDoGemeo, G, G.x, G.y);
+  }, cx: G.x, fy: G.y };
+}
+// A despedida (falas do usuário, 2026-12-11). A resposta da Lalai é um ingresso, como nas outras conversas.
+function despedirDoGemeo() {
+  const G = GEMEO_NPC;
+  G.conversa = true; G.andando = false; G.estado = 'parado'; G.pose = null; G.gesto = null;
+  jog.andando = false; jog.uso = null;
+  const olha = olharNaConversa;
+  DialogoCirco.iniciar([
+    { acao: () => { olha(G, jog); olha(jog, G); } },
+    { espera: 0.4 },
+    { fala: 'gemeo', texto: 'Ei... Vim para me despedir e dizer que sinto muito.' },
+    { fala: 'gemeo', texto: 'Eu não posso sair daqui, então sei que como é sentir saudades de casa.' },
+    { fala: 'gemeo', texto: 'Cuida dessa bússola. E não deixa ela te enganar: ela mostra a fenda, não o que tem do outro lado.' },
+    { opcoes: [{ texto: 'Obrigada... Sei que você não fez por mal' }] },
+    { espera: 0.3 },
+    { fala: 'gemeo', texto: 'Volta pra casa... e não esquece da gente.' }
+  ], {
+    manual: true,
+    posicao: posicaoDe,
+    outro: quem => quem === 'lalai' ? 'gemeo' : 'lalai',
+    quemResponde: 'lalai',
+    aoTerminar: partirPelaFenda
+  });
+}
+// Depois da última fala: ela ainda olha para ele um instante e se vira para o sul; a bússola sobe girando forte, o
+// rasgo abre entre as árvores e ela anda sozinha até ele. O gêmeo fica no arco (faz uma reverência quando ela
+// parte) e o Vigia vira para olhar a luz. Ao chegar, ela some na luz e vem o fim do ato.
+function partirPelaFenda() {
+  const G = GEMEO_NPC, V = AREAS[FENDA.area].npcs.find(n => n.sprites === SPR_VIGIA);
+  historia.despedida = true; G.conversa = false; G.gesto = null; G.dir = 'baixo'; G.esquerda = false;
+  const palco = document.querySelector('.stage'); if (palco) palco.classList.add('sem-hud');   // a cena fica sem o HUD
+  const VEL_SAIDA = 42, alvo = [FENDA.x, FENDA.y + 2];
+  let fase = 'olha', t = 0, trilha = null, i = 0, reverencia = 0;
+  const a = {
+    fim: false, anda: false, some: 0,
+    passo(dt) {
+      t += dt; a.anda = false;
+      if (reverencia > 0 && (reverencia -= dt) <= 0) G.gesto = null;
+      if (fase === 'olha') {                                  // um instante ainda olhando para ele
+        if (t >= 0.9) { fase = 'gira'; t = 0; jog.dir = 'baixo'; bussolaMao.mostra = true; bussolaMao.t = 0; }
+        return;
+      }
+      if (fase === 'gira') {                                  // a bússola gira forte; o rasgo abre entre as árvores
+        bussolaMao.forte = t < 1.3 ? 1 : Math.max(0, 1 - (t - 1.3) / 0.7);
+        if (t >= 0.5 && !fenda) fenda = { t: 0, chama: 0 };
+        if (V && t >= 0.8) { V.olhaJogadora = false; viraPara(V, FENDA.x - V.x, FENDA.y - 20 - V.y); }
+        if (t >= 2.3) {
+          fase = 'anda'; t = 0; bussolaMao.forte = 0;
+          G.gesto = 'reverencia'; reverencia = 1.6;
+          const ok = (x, y) => lalaiCenarioLivre(area, x, y)
+            && !area.npcs.some(o => x - 7 < o.x + (o.hw || 6) && x + 7 > o.x - (o.hw || 6) && y - 6 < o.y + 2 && y + 2 > o.y - 7);
+          trilha = acharCaminho(ok, jog.x, jog.y, alvo[0], alvo[1]) || [alvo]; i = 0;
+        }
+        return;
+      }
+      if (fase === 'anda') {
+        const pt = trilha[i];
+        if (!pt) { fase = 'entra'; t = 0; jog.dir = 'baixo'; return; }
+        const dx = pt[0] - jog.x, dy = pt[1] - jog.y, d = Math.hypot(dx, dy);
+        if (d < 1.5) { i++; return; }
+        const p = Math.min(d, VEL_SAIDA * dt);
+        jog.x += dx / d * p; jog.y += dy / d * p; jog.anim += dt; a.anda = true;
+        viraPara(jog, dx, dy);
+        if (V) viraPara(V, jog.x - V.x, jog.y - V.y);          // o Vigia acompanha com os olhos
+        return;
+      }
+      // fase 'entra': ela entra na luz; o rasgo se acende inteiro e vem o clarão
+      a.some = clamp01(t / 0.8);
+      if (fenda) fenda.chama = clamp01(t / 0.6);
+      if (V) viraPara(V, FENDA.x - V.x, FENDA.y - 20 - V.y);
+      if (t >= 0.45 && !fimDoAto) fimDoAto = { t: 0 };
+    },
+    desenhar() {
+      const fr = a.anda ? PASSOS[Math.floor(jog.anim * 8) % 4] : 0;
+      ctx.globalAlpha = 1 - a.some;
+      desenharPessoa(SPR[jog.dir][fr], Math.round(jog.x), Math.round(jog.y), jog.dir === 'lado' && jog.esquerda, LALAI_OX, LALAI_OY, 6);
+      ctx.globalAlpha = 1;
+    }
+  };
+  jog.acao = a; jog.andando = false; jog.uso = null;
+}
+// O rasgo de luz: o mesmo desenho da ruptura do Ato IV (ato4_banquete/salao/js/ato4/territorio.js) — vertical,
+// borda em zigue-zague, borda violeta, miolo lavanda e o fio branco no meio. Abre do meio para as pontas, solta
+// faíscas e ilumina o chão em volta (luzDinamica da entrada). É desenhado por cima da luz da hora: brilha de dia e de noite.
+const FENDA_ALT = 46;
+function desenharFenda(t) {
+  if (!fenda || area.id !== FENDA.area) return;
+  const abre = suave(fenda.t / 1.4), ch = fenda.chama || 0, cx = FENDA.x, cy = FENDA.y - FENDA_ALT / 2 - 1;
+  const meia = Math.round(FENDA_ALT / 2 * abre);
+  ctx.fillStyle = 'rgba(170,150,230,' + (0.10 + 0.04 * Math.sin(t * 2.6) + 0.25 * ch).toFixed(3) + ')';
+  ctx.beginPath(); ctx.ellipse(cx, cy, (26 + 20 * ch) * abre, (FENDA_ALT * 0.8 + 10 * ch) * abre, 0, 0, Math.PI * 2); ctx.fill();
+  for (let y = -meia; y <= meia; y++) {
+    const k = 1 - Math.pow(Math.abs(y) / (FENDA_ALT / 2), 1.6), zig = Math.round(Math.sin(y * 0.9 + 1.3) * 1.5 + Math.sin(y * 0.37) * 1.5);
+    const lw = Math.max(0, Math.round((5 + 4 * ch) * k * abre + (hash(y + 64, Math.floor(t * 6)) > 0.6 ? 1 : 0)));
+    if (!lw) continue;
+    ctx.fillStyle = '#6a58a8'; ctx.fillRect(cx + zig - lw - 1, cy + y, lw * 2 + 2, 1);
+    ctx.fillStyle = '#d8d0ff'; ctx.fillRect(cx + zig - lw + 1, cy + y, Math.max(1, lw * 2 - 2), 1);
+    if (lw > 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(cx + zig - 1, cy + y, 2, 1); }
+  }
+  // faíscas soltas que sobem devagar em volta do rasgo
+  for (let i = 0; i < 10; i++) {
+    const vida = 2.2 + (i % 3) * 0.6, s = ((t + i * 0.73) % vida) / vida;
+    const x = Math.round(cx + (hash(i, 7) - 0.5) * 34 * abre + Math.sin(t * 1.7 + i) * 2);
+    const y = Math.round(cy + FENDA_ALT * 0.45 - s * FENDA_ALT * 1.1);
+    ctx.globalAlpha = abre * Math.sin(Math.PI * s) * 0.9;
+    ctx.fillStyle = i % 3 ? '#c8b8ff' : '#f0ecff'; ctx.fillRect(x, y, 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+AREAS[FENDA.area].luzDinamica = () => {
+  if (!fenda) return [];
+  const abre = suave(fenda.t / 1.4), ch = fenda.chama || 0;
+  return [[FENDA.x, FENDA.y - 18, 64 + 40 * ch, (0.55 + 0.4 * ch) * abre, true], [FENDA.x, FENDA.y - 2, 26, 0.5 * abre, true]];
+};
+// Fim do ato: clarão violeta que nasce no rasgo e cobre a tela, o violeta apaga no preto, alguns instantes de preto
+// em silêncio e então só o texto de abertura do Ato IV: a chamada da Outra Mãe, escrita letra a letra como na
+// página do Ato IV (ato4_banquete/salao/js/ato4/pagina.js — mesmo texto, fonte, cor, quebra de linhas, ritmo e clique
+// de tecla). Escrita a frase, ela fica na tela e nada mais acontece: o Ato IV não começa sozinho.
+const FIM = { clarao: 0.4, apaga: 1.0, silencio: 3.0 };
+// o texto e o ritmo: cópias de Ato4.Roteiro.CHAMADA.texto (roteiro.js) e de CHAMADA_RITMO (pagina.js); o preto em
+// silêncio (FIM.silencio) faz o papel do "antes" de lá. Lá o nome é escrito devagar e fica sozinho no preto ~3,4 s.
+const CHAMADA_TXT = 'Lalai? É você, querida? Estávamos esperando por você. Venha jantar conosco.';
+const CHAMADA_RITMO = { nome: 6, letraNome: 230, depoisDoNome: 3400, letra: 125, acaso: 35,
+  pausa: { '?': 1500, '!': 1150, '.': 1250, ',': 550, '…': 1600 } };
+const atrasoLetra = (ch, i) => (i === CHAMADA_RITMO.nome - 1 ? CHAMADA_RITMO.depoisDoNome : 0) || CHAMADA_RITMO.pausa[ch] ||
+  (i < CHAMADA_RITMO.nome ? CHAMADA_RITMO.letraNome : CHAMADA_RITMO.letra) + Math.floor(Math.random() * CHAMADA_RITMO.acaso);
+function atualizarFimDoAto(dt) {
+  if (!fimDoAto) return;
+  fimDoAto.t += dt;
+  if (fimDoAto.t < FIM.clarao + FIM.apaga + FIM.silencio) return;
+  const c = fimDoAto.chamada || (fimDoAto.chamada = { t: 0, n: 0, prox: 0, completo: -1 });
+  c.t += dt;
+  let tocou = false;
+  while (c.completo < 0 && c.t >= c.prox) {
+    const ch = CHAMADA_TXT[c.n]; c.n++;
+    if (!tocou && /[^\s.,!?;:\-—]/.test(ch)) { tocarTecla(); tocou = true; }
+    if (c.n >= CHAMADA_TXT.length) c.completo = c.t; else c.prox += atrasoLetra(ch, c.n - 1) / 1000;
+  }
+}
+// toque, clique, A, E, Espaço ou Enter durante a escrita: mostra o resto da frase de uma vez (como no Ato IV). Depois
+// disso não faz mais nada (lá o toque seguinte começaria o banquete).
+function avancarChamadaFinal() {
+  const c = fimDoAto && fimDoAto.chamada;
+  if (!c || c.t < 0.3 || c.completo >= 0) return;
+  c.n = CHAMADA_TXT.length; c.completo = c.t;
+}
+// o clique de cada letra: a receita do jogo (tocarTeclaIntro de js/game.js), a mesma da chamada do Ato IV — 25 ms de
+// ruído num passa-banda de 2,5 kHz. O circo não tem sistema de som: um contexto de áudio só para isso, ligado num
+// gesto do jogador (o tablet só deixa tocar som assim) — ver prepararSomTecla.
+let somTecla = null;
+function prepararSomTecla() {
+  try {
+    if (!somTecla) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; somTecla = new AC(); }
+    if (somTecla.state === 'suspended') somTecla.resume();
+  } catch (_) {}
+}
+['pointerup', 'keydown'].forEach(ev => addEventListener(ev, () => { if (historia.contou) prepararSomTecla(); }, true));
+function tocarTecla() {
+  const c = somTecla; if (!c) return;
+  try {
+    const sr = c.sampleRate, dur = 0.025, buf = c.createBuffer(1, Math.floor(sr * dur), sr), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2500; f.Q.value = 1.0;
+    const g = c.createGain(); g.gain.setValueAtTime(0.1, c.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+    src.connect(f); f.connect(g); g.connect(c.destination); src.start();
+  } catch (_) {}
+}
+// a chamada na tela preta (a fonte dos balões, centralizada), até a letra de agora; as quebras de linha são as da
+// frase inteira e cada linha fica centrada no que já foi escrito dela (desenharChamada de pagina.js)
+let linhasChamada = null;
+function desenharChamadaFinal() {
+  const F = DialogoCirco, c = fimDoAto.chamada;
+  if (!c || !c.n) return;
+  if (!linhasChamada) {
+    linhasChamada = [];
+    let atual = '';
+    for (const p of CHAMADA_TXT.split(' ')) { const tenta = atual ? atual + ' ' + p : p; if (atual && F.larguraTexto(tenta) > 220) { linhasChamada.push(atual); atual = p; } else atual = tenta; }
+    if (atual) linhasChamada.push(atual);
+  }
+  const y0 = Math.round(H / 2 - linhasChamada.length * 12 / 2);
+  let ini = 0;
+  linhasChamada.forEach((l, i) => {
+    const parte = l.slice(0, Math.max(0, c.n - ini));
+    ini += l.length + 1;
+    if (parte) F.texto(parte, Math.round(W / 2 - F.larguraTexto(parte) / 2), y0 + i * 12, '#ecdfc8', ctx);
+  });
+}
+function desenharFimDoAto() {
+  if (!fimDoAto) return;
+  const t = fimDoAto.t, c1 = FIM.clarao, c2 = c1 + FIM.apaga;
+  if (t < c1) {                                           // o clarão cresce a partir do rasgo
+    const k = suave(t / c1), r = 30 + 760 * k, cy = FENDA.y - FENDA_ALT / 2;
+    const g = ctx.createRadialGradient(FENDA.x, cy, 0, FENDA.x, cy, r);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(240,236,255,' + (0.6 + 0.4 * k).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(170,150,230,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = k * k; ctx.fillStyle = '#f0ecff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    return;
+  }
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (t < c2) {                                           // o clarão escurece para o violeta do rasgo e apaga no preto
+    const k = (t - c1) / FIM.apaga, mistura = (a, b, s) => a.map((v, i) => Math.round(v + (b[i] - v) * s));
+    const cor = k < 0.35 ? mistura([240, 236, 255], [106, 88, 168], suave(k / 0.35)) : mistura([106, 88, 168], [0, 0, 0], suave((k - 0.35) / 0.65));
+    ctx.fillStyle = 'rgb(' + cor.join(',') + ')'; ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  desenharChamadaFinal();                                 // preto em silêncio e, depois, a chamada
+}
+// ---- A bússola na mão: segurar B (teclado) ou o botão da bússola (toque). Ela só funciona enquanto é segurada
+// (MUNDO_E_NPCS, seção 8): a Lalai a ergue acima da cabeça, a agulha procura e trava na direção da fenda — de
+// qualquer área, apontando a saída que leva até ela. Dá para andar segurando. Na despedida, a cena a segura sozinha.
+const bussolaMao = { t: 0, ang: 0, vel: 0, mostra: false, forte: 0 };
+let botaoBussola = false;                               // o botão da bússola apertado (toque)
+const podeUsarBussola = () => historia.contou && !historia.despedida;
+function seguraBussolaAgora() {
+  if (historia.despedida) return bussolaMao.mostra && !!jog.acao;
+  return podeUsarBussola() && !!(teclas.b || botaoBussola) && !DialogoCirco.ativo() && !troca && !chegada && !escolhaHora
+    && !corte && !jog.acao && !jog.uso && !Objetivos.expandido();
+}
+// Para onde a agulha aponta: na entrada, o rasgo; nas outras áreas, a saída do caminho mais curto até a entrada
+function anguloDaFenda() {
+  let alvo = null;
+  if (area.id === FENDA.area) alvo = [FENDA.x, FENDA.y - FENDA_ALT / 2];
+  else {
+    const veio = { [area.id]: null }, fila = [area.id];
+    while (fila.length && !(FENDA.area in veio)) {
+      const id = fila.shift();
+      for (const s of AREAS[id].saidas) if (s.destino && !(s.destino in veio)) { veio[s.destino] = id; fila.push(s.destino); }
+    }
+    if (FENDA.area in veio) {
+      let id = FENDA.area; while (veio[id] !== area.id) id = veio[id];
+      const z = area.saidas.find(s => s.destino === id).zona;
+      alvo = [(z[0] + z[2]) / 2, (z[1] + z[3]) / 2];
+    }
+  }
+  if (!alvo) return null;
+  return Math.atan2(alvo[0] - jog.x, -(alvo[1] - (jog.y - 44))) * 180 / Math.PI;
+}
+function atualizarBussolaMao(dt) {
+  const B = bussolaMao;
+  if (!seguraBussolaAgora()) { B.t = 0; return; }
+  if (B.t === 0) { B.ang = BussolaFendas.ANG_PARADA; B.vel = 0; }
+  B.t += dt;
+  if (B.forte > 0) { B.vel = 1100 * B.forte; B.ang = (B.ang + B.vel * dt) % 360; return; }  // gira forte
+  const dir = anguloDaFenda();
+  let alvo = dir === null ? B.ang + 30 * Math.sin(B.t * 2) : dir;                 // sem caminho: só procura
+  if (B.t < 1.1) alvo += 60 * Math.sin(B.t * 6.5) * (1 - B.t / 1.1);             // procura...
+  alvo += 2.5 * Math.sin(B.t * 7.3) + 1.5 * Math.sin(B.t * 12.1);                // ...e trava, tremendo de leve
+  const dif = ((alvo - B.ang) % 360 + 540) % 360 - 180;                          // pelo lado mais curto
+  B.vel += (dif * 30 - B.vel * 6) * dt; B.ang += B.vel * dt;
+}
+function desenharBussolaNaMao(t) {
+  const B = bussolaMao;
+  if (B.t <= 0 || !seguraBussolaAgora()) return;
+  const k = clamp01(B.t / 0.25), some = (jog.acao && jog.acao.some) || 0;
+  const bx = Math.round(jog.x), by = Math.round(jog.y) - 38 - Math.round(k * 6) + (Math.sin(relogio * 2.5) > 0 ? 0 : 1);
+  const perto = area.id === FENDA.area ? clamp01(1 - Math.hypot(jog.x - FENDA.x, jog.y - FENDA.y) / 260) : 0;
+  const brilho = Math.min(1, B.t / 0.6) * (fenda ? 0.8 + 0.2 * Math.sin(t * 9) : 0.6 + 0.25 * perto + 0.15 * Math.sin(t * (3.2 + 4 * perto)));
+  ctx.globalAlpha = 1 - some;
+  for (let i = 0; i < 4; i++) {                                                   // estrelinhas em volta, como na descoberta
+    const a = relogio * 1.6 + i * 1.57, r = 15 + Math.sin(relogio * 3 + i) * 2;
+    const sx = Math.round(bx + Math.cos(a) * r), sy = Math.round(by + Math.sin(a) * r * 0.7);
+    ctx.fillStyle = '#c8b8ff'; ctx.fillRect(sx, sy, 1, 1); ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3);
+  }
+  ctx.drawImage(BussolaFendas.desenhar(B.ang, brilho, B.t), bx - BussolaFendas.CX, by - BussolaFendas.CY);
+  ctx.globalAlpha = 1;
+}
+// Botão da bússola (toque): aparece só depois que a bússola é explicada; segurar = erguer a bússola
+const btnB = document.getElementById('btnB');
+let btnBVisivel = false;
+if (btnB) {
+  const img = btnB.querySelector('img'); if (img) img.src = imgBussola;
+  const solta = () => { botaoBussola = false; btnB.classList.remove('apertado'); };
+  btnB.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); botaoBussola = true; btnB.classList.add('apertado');
+    try { btnB.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btnB.addEventListener(ev, solta));
+}
+function atualizarBotaoBussola() {
+  const v = podeUsarBussola();
+  if (!btnB || v === btnBVisivel) return;
+  btnBVisivel = v; btnB.classList.toggle('disponivel', v);
+  if (!v) { botaoBussola = false; btnB.classList.remove('apertado'); }
 }
 function iniciarEncontroGemeo() {
   const G = GEMEO_NPC;
@@ -3942,14 +4347,14 @@ const LUZ_LONA = [
   [16.5, [228, 214, 200], 0.75, 0.4, 0.55, 0], [18, [216, 172, 140], 0.85, 0.45, 0.5, 0.4],
   [19.5, NOITE_COR, 1, 0.55, 0.55, 1], [24, NOITE_COR, 1, 0.55, 0.55, 1]
 ];
-AREAS.picadeiro.coberta = AREAS.bastidores.coberta = true; // debaixo da lona: sem chuva nem neve caindo
+AREAS.picadeiro.coberta = AREAS.bastidores.coberta = true; // debaixo da lona: sem chuva caindo
 AREAS.praca.topoChao = 0; // a praça não tem paliçada: o chão vai até o alto da tela
 const tempo = { hora: HORA_INICIAL, velocidade: 1, noite: 0 };
 gemeoColoca(GEMEO_NPC, GEMEO_HORA(tempo.hora)); // o Gêmeo começa onde a hora manda (dormindo, se for noite)
-// Clima: 'limpo', 'chuva' ou 'neve'. Muda sozinho de tempos em tempos (ou fica preso pelo painel de teste);
-// a intensidade sobe e desce devagar, e para trocar de chuva para neve passa antes pelo tempo limpo.
-const clima = { atual: 'limpo', alvo: 'limpo', intens: 0, molhado: 0, neveChao: 0, proximo: 90, fixo: null };
-const CLIMA_SORTEIO = [['limpo', 0.6], ['chuva', 0.25], ['neve', 0.15]];
+// Clima: 'limpo' ou 'chuva' (sem neve: pedido de 08/12/2026). Muda sozinho de tempos em tempos (ou fica preso
+// pelo painel de teste); a intensidade sobe e desce devagar.
+const clima = { atual: 'limpo', alvo: 'limpo', intens: 0, molhado: 0, proximo: 90, fixo: null };
+const CLIMA_SORTEIO = [['limpo', 0.6], ['chuva', 0.4]];
 function sortearClima() { let r = Math.random(); for (const [c, p] of CLIMA_SORTEIO) if ((r -= p) < 0) return c; return 'limpo'; }
 function atualizarTempo(dt) {
   tempo.hora = (tempo.hora + dt * tempo.velocidade * 24 / DIA_SEGUNDOS) % 24;
@@ -3961,9 +4366,8 @@ function atualizarTempo(dt) {
   }
   if (clima.alvo !== clima.atual) { clima.intens = Math.max(0, clima.intens - dtc / 10); if (clima.intens === 0) clima.atual = clima.alvo; }
   else if (clima.atual !== 'limpo') clima.intens = Math.min(1, clima.intens + dtc / 10);
-  const chove = clima.atual === 'chuva' ? clima.intens : 0, neva = clima.atual === 'neve' ? clima.intens : 0;
-  clima.molhado = clamp01(clima.molhado + (chove ? dtc * chove / 30 : -dtc / 90));                 // chão molhado e poças
-  clima.neveChao = clamp01(clima.neveChao + (neva ? dtc * neva / 45 : -dtc / (chove ? 30 : 80))); // neve acumulando / derretendo
+  const chove = clima.atual === 'chuva' ? clima.intens : 0;
+  clima.molhado = clamp01(clima.molhado + (chove ? dtc * chove / 30 : -dtc / 90)); // chão molhado e poças
 }
 const precip = () => clima.atual === 'limpo' ? 0 : clima.intens;
 function ambienteAgora() {
@@ -3972,13 +4376,13 @@ function ambienteAgora() {
   const [h0, c0, l0, p0, v0, n0] = T[i], [h1, c1, l1, p1, v1, n1] = T[i + 1], k = clamp01((h - h0) / (h1 - h0));
   const mix = (a, b) => a + (b - a) * k;
   let cor = c0.map((v, j) => mix(v, c1[j]));
-  // Tempo fechado: o céu nublado puxa a cor para o cinza (com neve, um cinza claro) e as luzes aparecem mais
+  // Tempo fechado: o céu nublado puxa a cor para o cinza e as luzes aparecem mais
   const p = precip() * (area.coberta ? 0.4 : 1);
-  if (p > 0) { const cinza = clima.atual === 'neve' ? [214, 220, 234] : [168, 174, 192]; cor = cor.map((v, j) => v + (Math.min(v, cinza[j]) - v) * 0.55 * p); }
+  if (p > 0) { const cinza = [168, 174, 192]; cor = cor.map((v, j) => v + (Math.min(v, cinza[j]) - v) * 0.55 * p); }
   if (area.escuro) cor = cor.map(v => v * area.escuro); // áreas fechadas e sem luz própria (depósito)
   return { tinta: `rgb(${cor[0] | 0},${cor[1] | 0},${cor[2] | 0})`, luzes: mix(l0, l1) + 0.15 * p, lampadas: mix(p0, p1) + 0.1 * p, vinheta: mix(v0, v1) + 0.1 * p + (area.vinhetaExtra || 0), noite: mix(n0, n1) };
 }
-// ---- Chuva, neve e o chão
+// ---- Chuva e o chão molhado
 function desenharChuva(t, k) {
   ctx.fillStyle = 'rgba(200,210,235,0.55)';
   for (let i = 0, n = Math.round(150 * k); i < n; i++) { // riscos inclinados caindo rápido
@@ -3995,19 +4399,9 @@ function desenharChuva(t, k) {
     ctx.fillRect(x - r, y - 1, 1, 1); ctx.fillRect(x + r, y - 1, 1, 1); ctx.fillRect(x, y - 1 - r, 1, 1);
   }
 }
-function desenharNeve(t, k) {
-  for (let i = 0, n = Math.round(130 * k); i < n; i++) { // flocos caindo devagar, balançando
-    const vy = 16 + 14 * hash(i, 5), y = ((hash(i, 6) * (H + 10) + t * vy) % (H + 10)) - 5;
-    const x = ((hash(i, 7) * W + Math.sin(t * 0.9 + i) * 8 + t * 6) % W + W) % W;
-    ctx.fillStyle = i % 5 ? '#f4f6ff' : '#dfe6f6';
-    const s = hash(i, 8) > 0.7 ? 2 : 1; ctx.fillRect(Math.round(x), Math.round(y), s, s);
-  }
-}
-const neveTex = pintar(W, H, (x, y) => hash(x, y) > 0.97 ? [196, 206, 228] : dk([242, 245, 252], 0.94 + 0.06 * hash(x >> 1, y >> 1)));
-const pegadas = []; // marcas dos passos na neve
 function desenharChaoClima() {
   if (area.coberta) return;
-  // A neve e a água cobrem do chão para baixo; onde tem paliçada no alto, começa logo abaixo dela
+  // A água cobre do chão para baixo; onde tem paliçada no alto, começa logo abaixo dela
   const y0 = area.topoChao !== undefined ? area.topoChao : area.limites[1] - 6, L = area.limites;
   if (clima.molhado > 0.01) { // chão molhado escurece e aparecem poças com reflexo
     ctx.globalAlpha = 0.22 * clima.molhado; ctx.fillStyle = '#283050'; ctx.fillRect(0, y0, W, H - y0);
@@ -4018,28 +4412,12 @@ function desenharChaoClima() {
       ctx.fillStyle = '#8a9ac0'; ctx.fillRect(Math.round(x - rx * 0.4), Math.round(y - 1), Math.round(rx * 0.5), 1);
     }
   }
-  if (clima.neveChao > 0.01) {
-    ctx.globalAlpha = 0.82 * clima.neveChao; ctx.drawImage(neveTex, 0, y0, W, H - y0, 0, y0, W, H - y0);
-    ctx.globalAlpha = 1; if (area.sobreNeve) ctx.drawImage(area.sobreNeve, 0, 0); // cercas e cordas continuam à vista
-  }
-  ctx.fillStyle = 'rgb(112,122,160)';
-  for (const p of pegadas) { ctx.globalAlpha = 0.75 * (1 - p.t / 30) * clima.neveChao; ctx.fillRect(Math.round(p.x), Math.round(p.y) - 1, 2, 2); }
   ctx.globalAlpha = 1;
-}
-// Fumacinha da respiração no frio (quando neva lá fora)
-function desenharHalito(t) {
-  if (area.coberta || clima.atual !== 'neve' || clima.intens < 0.4) return;
-  const ciclo = (t % 2.4) / 2.4; if (ciclo > 0.35) return;
-  const k = ciclo / 0.35, u = jog.uso, dir = u ? u.dir : jog.dir, esq = u ? u.esquerda : jog.esquerda;
-  const px = u ? u.cx : jog.x, py = (u ? u.fy : jog.y) - (u && u.pose === 'sentada' ? 3 : 0) - (jog.alt || 0);
-  const x = px + (dir === 'lado' ? (esq ? -7 : 7) : 0) + (dir === 'lado' ? (esq ? -4 : 4) * k : 0), y = py - (dir === 'cima' ? 30 : 15) - 3 * k;
-  ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#eef2fa';
-  ctx.beginPath(); ctx.ellipse(x, y, 1.5 + 2.5 * k, 1 + 1.5 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
 }
 // ---- Relógio do circo (canto da tela): aro listrado como a lona, lampadinhas que acendem à noite, bandeirinha
 // no alto, janelinha do céu com o sol ou a lua passando (e estrelas à noite), ponteiros, e uma plaquinha de
 // madeira com a hora e o clima.
-const RELOGIO = { cx: 613, cy: 30, r: 20 };
+const RELOGIO = { cx: 589, cy: 27, r: 17 };   // à esquerda dos botões de tela cheia/configurações (borda direita)
 const relogioAro = (() => { const R = RELOGIO.r; return contorno(pintar(2 * R + 1, 2 * R + 1, (x, y) => {
   const dx = x - R, dy = y - R, d = Math.hypot(dx, dy);
   if (d > R) return null;
@@ -4061,12 +4439,12 @@ function desenharRelogio(t) {
   const crep = Math.max(0, 1 - Math.min(Math.abs(h - 6.5), Math.abs(h - 18)) / 1.5);
   let ceu = dia.map((v, j) => v + (escuro[j] - v) * noite); ceu = ceu.map((v, j) => v + (laranja[j] - v) * crep * 0.7);
   if (precip() > 0) ceu = ceu.map((v, j) => v + ([140, 146, 160][j] - v) * 0.6 * precip());
-  const wy = cy - 2, wr = 10;
+  const wy = cy - 2, wr = R - 9;   // janelinha, ponteiros e astros acompanham o tamanho do relógio
   ctx.fillStyle = `rgb(${ceu[0] | 0},${ceu[1] | 0},${ceu[2] | 0})`;
   for (let y = -wr; y <= 0; y++) { const w = Math.floor(Math.sqrt(wr * wr - y * y)); ctx.fillRect(cx - w, wy + y, 2 * w + 1, 1); }
-  if (noite > 0.5) { ctx.fillStyle = '#f4f0d0'; for (const [sx, sy] of [[-6, -3], [-2, -8], [4, -5], [7, -2], [1, -3]]) if (Math.sin(t * 2 + sx) > -0.3) ctx.fillRect(cx + sx, wy + sy, 1, 1); }
+  if (noite > 0.5) { ctx.fillStyle = '#f4f0d0'; for (const [sx, sy] of [[-6, -3], [-2, -8], [4, -5], [7, -2], [1, -3]]) if (Math.sin(t * 2 + sx) > -0.3) ctx.fillRect(cx + Math.round(sx * wr / 10), wy + Math.round(sy * wr / 10), 1, 1); }
   const astro = (ang, cor, lua) => { // sol ou lua andando no arco da janelinha
-    const x = Math.round(cx - 7 * Math.cos(ang)), y = Math.round(wy - 1 - 6 * Math.sin(ang));
+    const x = Math.round(cx - wr * 0.7 * Math.cos(ang)), y = Math.round(wy - 1 - wr * 0.6 * Math.sin(ang));
     ctx.fillStyle = cor; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillRect(x - 2, y, 5, 1); ctx.fillRect(x, y - 2, 1, 5);
     if (lua) { ctx.fillStyle = `rgb(${ceu[0] | 0},${ceu[1] | 0},${ceu[2] | 0})`; ctx.fillRect(x, y - 1, 2, 2); }
   };
@@ -4078,8 +4456,8 @@ function desenharRelogio(t) {
     ctx.fillStyle = cor;
     for (let s = 0; s <= L; s += 0.5) { const x = Math.round(cx + Math.cos(ang) * s), y = Math.round(cy + Math.sin(ang) * s); ctx.fillRect(x, y, grosso ? 2 : 1, grosso ? 2 : 1); }
   };
-  ponteiro((h % 12) / 12 * Math.PI * 2 - Math.PI / 2, 8, '#3a2418', true);
-  ponteiro((h % 1) * Math.PI * 2 - Math.PI / 2, 12, '#b8323a', false);
+  ponteiro((h % 12) / 12 * Math.PI * 2 - Math.PI / 2, Math.round(R * 0.38), '#3a2418', true);
+  ponteiro((h % 1) * Math.PI * 2 - Math.PI / 2, Math.round(R * 0.56), '#b8323a', false);
   ctx.fillStyle = C.gold; ctx.fillRect(cx - 1, cy - 1, 3, 3); ctx.fillStyle = C.out; ctx.fillRect(cx, cy, 1, 1);
   // lampadinhas no aro: apagadas de dia, acesas à noite
   for (let i = 0; i < 12; i++) {
@@ -4096,7 +4474,6 @@ function desenharRelogio(t) {
   escrever(ctx, txt, px + 13, py + 2, C.cream);
   const ix = px + 3, iy = py + 2; // ícone do clima
   if (clima.atual === 'chuva' && precip() > 0.2) { ctx.fillStyle = '#d8dce8'; ctx.fillRect(ix, iy, 7, 3); ctx.fillRect(ix + 1, iy - 1, 4, 1); ctx.fillStyle = '#7ab8e8'; ctx.fillRect(ix + 1, iy + 4, 1, 1); ctx.fillRect(ix + 4, iy + 4, 1, 1); }
-  else if (clima.atual === 'neve' && precip() > 0.2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(ix + 3, iy - 1, 1, 7); ctx.fillRect(ix, iy + 2, 7, 1); ctx.fillRect(ix + 1, iy, 1, 1); ctx.fillRect(ix + 5, iy, 1, 1); ctx.fillRect(ix + 1, iy + 4, 1, 1); ctx.fillRect(ix + 5, iy + 4, 1, 1); }
   else if (noite > 0.5) { ctx.fillStyle = '#f4f0d0'; ctx.fillRect(ix + 1, iy, 4, 5); ctx.fillRect(ix, iy + 1, 1, 3); ctx.fillStyle = C.wood; ctx.fillRect(ix + 3, iy, 2, 3); }
   else { ctx.fillStyle = '#ffd860'; ctx.fillRect(ix + 1, iy, 5, 5); ctx.fillRect(ix, iy + 1, 7, 3); ctx.fillRect(ix + 2, iy - 1, 3, 7); }
 }
@@ -4158,6 +4535,7 @@ const JOY_R = 24, JOY_DEAD = 6, JOY_DIAG = 0.38;
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0 };
 const posJogo = e => { const r = tela.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
 tela.addEventListener('pointerdown', e => {
+  if (fimDoAto) { avancarChamadaFinal(); return; }   // na tela preta do fim: só adianta a chamada
   if (Objetivos.expandido()) { Objetivos.recolher(); return; }
   if (DialogoCirco.ativo()) { const [tx, ty] = posJogo(e); DialogoCirco.tocar(tx, ty); return; } // ingresso ou balão
   if (escolhaHora) { const [tx, ty] = posJogo(e); const r = escolhaHora.rets.find(([rx, ry, rw, rh]) => tx >= rx && tx < rx + rw && ty >= ry && ty < ry + rh); if (r) escolherHora(r[4]); return; }
@@ -4175,6 +4553,10 @@ tela.addEventListener('pointermove', e => {
   joy.dx = nx > JOY_DIAG ? 1 : nx < -JOY_DIAG ? -1 : 0; joy.dy = ny > JOY_DIAG ? 1 : ny < -JOY_DIAG ? -1 : 0;
 });
 ['pointerup', 'pointercancel'].forEach(ev => tela.addEventListener(ev, e => { if (e.pointerId === joy.id) { joy.id = null; joy.dx = joy.dy = 0; } }));
+// Aviso "Gire o aparelho" (../comum/aviso_girar.js, o mesmo do jogo): com o aparelho na vertical,
+// solta as teclas e o joystick e congela o circo (quadro() não atualiza); na horizontal, segue de onde parou.
+let pausaGirar = false;
+if (window.Orientacao) Orientacao.aoMudar(b => { pausaGirar = b; for (const k in teclas) teclas[k] = false; joy.id = null; joy.dx = joy.dy = 0; });
 
 function livre(x, y) {
   const [lx0, ly0, lx1, ly1] = area.limites;
@@ -4200,6 +4582,7 @@ function desenharRobsonNoColo() {
 // ---- Coisas usáveis: sentar e subir (botão A / E / Espaço / Enter)
 // O lugar onde a jogadora estava em pé não muda: sentada, ela só é desenhada no assento; ao levantar, volta ali.
 function usoPerto() {
+  const despedida = despedidaPerto(); if (despedida) return despedida;
   const conversa = gemeoConversaPerto(); if (conversa) return conversa;
   const m = missaoPerto(); if (m) return m;
   const carregando = !!jog.carrega;                  // carregando o Robson ela não senta nem sobe em nada
@@ -4245,6 +4628,7 @@ function livreEm(x, y) {
   return !(area.nivel && area.nivel(x, y) !== area.nivel(jog.x, jog.y));
 }
 function usar() {
+  if (fimDoAto) { avancarChamadaFinal(); return; }    // na tela preta do fim: só adianta a chamada
   if (Objetivos.expandido()) { Objetivos.recolher(); return; }
   if (escolhaHora) { escolherHora(escolhaHora.foco); return; }
   if (DialogoCirco.ativo()) { DialogoCirco.avancar(); return; }
@@ -4368,12 +4752,13 @@ function desenharEscolhaHora() {
   });
 }
 function trocarPara(id, x, y, dir, esquerda) {
-  area = AREAS[id]; jog.x = x; jog.y = y; jog.anim = 0; jog.uso = null; poeira.length = 0; pegadas.length = 0;
+  area = AREAS[id]; jog.x = x; jog.y = y; jog.anim = 0; jog.uso = null; poeira.length = 0;
   if (dir) jog.dir = dir;
   if (esquerda !== undefined) jog.esquerda = esquerda;
   aviso.textContent = 'Área: ' + area.nome;
   saidaEspera = 0.3;
   if (window.Objetivos) objetivosDaArea(id); // chegar numa área pode revelar um objetivo novo
+  if (id === FENDA.area && historia.contou && !historia.despedida) gemeoNoPortao(); // ele acompanhou a Lalai até o portão
   if (historia.missaoJabutis === 'aceita' && VIAJ.chegou && id === VIAJ.area) Objetivos.concluir('seguir');
 }
 function atualizar(dt) {
@@ -4381,6 +4766,8 @@ function atualizar(dt) {
   rotinaPescador(PESCADOR, dt); // a rotina dele também: ele atravessa as áreas com a jogadora em qualquer uma
   rotinaGemeo(GEMEO_NPC, dt);   // idem para o Gêmeo (jabutis de manhã, passeio à tarde, picadeiro, tendas à noite)
   andarBobinsky(dt);            // o Bobinsky verdadeiro chegando da praça (anda também durante a conversa)
+  atualizarBussolaMao(dt); atualizarBotaoBussola();   // a bússola erguida (B / botão da bússola)
+  if (fenda) fenda.t += dt; atualizarFimDoAto(dt);    // o rasgo aberto e o fim do Ato III
   vigiarHoraDeContar();
   if (viajanteNaMissao()) { if (!DialogoCirco.ativo()) atualizarViajante(VIAJANTE_NPC, dt); }
   else rotinaViajanteLivre(VIAJANTE_NPC, dt);   // antes da missão ela passeia pelo circo
@@ -4487,13 +4874,7 @@ function desenharPessoa(img, x, y, esquerda, ox, oy, rx) {
 const poeira = [];
 function atualizarPoeira(dt) {
   for (let i = poeira.length - 1; i >= 0; i--) { poeira[i].t += dt; if (poeira[i].t > 0.6) poeira.splice(i, 1); }
-  for (let i = pegadas.length - 1; i >= 0; i--) { pegadas[i].t += dt; if (pegadas[i].t > 30) pegadas.splice(i, 1); }
-  const naNeve = !area.coberta && clima.neveChao > 0.3;
-  if (naNeve && jog.andando) { // pegadas na neve, alternando os pés
-    jog.pegadaT = (jog.pegadaT || 0) - dt;
-    if (jog.pegadaT <= 0) { jog.pegadaT = 0.2; jog.pe = !jog.pe; const lado = jog.dir === 'lado'; pegadas.push({ x: jog.x - 1 + (lado ? 0 : jog.pe ? -2 : 2), y: jog.y + (lado ? (jog.pe ? -1 : 1) : 0), t: 0 }); }
-  }
-  const temPoeira = area.id !== 'bastidores' && !(area.nivel && area.nivel(jog.x, jog.y)) && !naNeve && clima.molhado < 0.3;
+  const temPoeira = area.id !== 'bastidores' && !(area.nivel && area.nivel(jog.x, jog.y)) && clima.molhado < 0.3;
   if (!jog.andando || !temPoeira) { jog.poeiraT = 0; return; }
   jog.poeiraT = (jog.poeiraT || 0) - dt;
   if (jog.poeiraT <= 0) { jog.poeiraT = 0.22; poeira.push({ x: jog.x + (Math.random() * 6 - 3), y: jog.y - 1, t: 0 }); }
@@ -4510,7 +4891,7 @@ function desenhar(t) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   const amb = ambienteAgora(); tempo.noite = amb.noite;
   ctx.drawImage(area.chao, 0, 0);
-  desenharChaoClima();                    // chão molhado, poças, neve acumulada e pegadas
+  desenharChaoClima();                    // chão molhado e poças
   if (area.sobreChao) area.sobreChao(t); // coisas no chão, embaixo de tudo (reflexo no lago)
   desenharPoeira();
   // Objetos, personagens e jogadora ordenados pela base: quem está mais abaixo na tela fica na frente.
@@ -4567,8 +4948,6 @@ function desenhar(t) {
   if (area.antesDaLuz) area.antesDaLuz(t);
   if (area.efeitos) area.efeitos(t); // faíscas, fumacinha etc.
   if (!area.coberta && clima.atual === 'chuva' && clima.intens > 0) desenharChuva(t, clima.intens);
-  if (!area.coberta && clima.atual === 'neve' && clima.intens > 0) desenharNeve(t, clima.intens);
-  if (!corte) desenharHalito(t);
   // Luz da hora (ambienteAgora): a cor da hora multiplicada sobre a cena; lanternas, lampadinhas e o fogo somam
   // brilho por cima, fraquinho de dia e forte à noite, sem piscar.
   ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = amb.tinta; ctx.fillRect(0, 0, W, H);
@@ -4579,7 +4958,8 @@ function desenhar(t) {
   ctx.imageSmoothingEnabled = false; ctx.globalAlpha = amb.vinheta;
   ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(vinheta, 0, 0); ctx.globalAlpha = 1;
-  desenharRelogio(t);
+  desenharFenda(t);                       // o rasgo de luz da saída (brilha de dia e de noite)
+  if (!historia.despedida) desenharRelogio(t); // na cena da partida, sem relógio
 
   if (verColisoes) {
     ctx.lineWidth = 1; ctx.strokeStyle = '#0cf';
@@ -4604,19 +4984,21 @@ function desenhar(t) {
   const escuro = corteEscuro();
   if (escuro > 0) { ctx.globalAlpha = escuro; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   if (mostraBussola) { // descoberta: a bússola sobe acima da Lalai, com brilhos
+    if (mostraBussola.t === 0) { bussolaViva.ang = BussolaFendas.ANG_PARADA + 80; bussolaViva.vel = 0; }
     mostraBussola.t += 1 / 60;
     const k = mostraBussola.segura ? 1 : clamp01(mostraBussola.t / 0.5);
     const bx = Math.round(jog.x) + (mostraBussola.segura ? 17 : 0), by = mostraBussola.segura
       ? Math.round(jog.y) - 22 + Math.round(Math.sin(relogio * 2.5))
       : Math.round(jog.y) - 38 - Math.round(k * 6);
     for (let i = 0; i < 4; i++) {  // estrelinhas em volta
-      const a = relogio * 1.6 + i * 1.57, r = 11 + Math.sin(relogio * 3 + i) * 2;
+      const a = relogio * 1.6 + i * 1.57, r = 15 + Math.sin(relogio * 3 + i) * 2;
       const sx = Math.round(bx + Math.cos(a) * r), sy = Math.round(by + Math.sin(a) * r * 0.7);
-      ctx.fillStyle = '#ffe08a'; ctx.fillRect(sx, sy, 1, 1); ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3);
+      ctx.fillStyle = '#c8b8ff'; ctx.fillRect(sx, sy, 1, 1); ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3);
     }
-    ctx.drawImage(bussolaSprite, bx - 9, by - 9);
+    desenharBussolaViva(bx, by, mostraBussola.t);
     if (!mostraBussola.segura && mostraBussola.t > 2.4) mostraBussola = null;
   }
+  desenharBussolaNaMao(t);                // erguida acima da cabeça, apontando a fenda
   if (VIAJ.exclamou && relogio - VIAJ.exclamou < 1.8 && VIAJ.area === area.id) { // "!" quando ela percebe o Robson
     const v = VIAJANTE_NPC, bx = Math.round(v.x), by = Math.round(v.y) - 54;
     ctx.fillStyle = '#24121a'; ctx.fillRect(bx - 5, by - 1, 11, 9); ctx.fillRect(bx - 6, by, 13, 7); ctx.fillRect(bx - 1, by + 8, 3, 2);
@@ -4625,7 +5007,7 @@ function desenhar(t) {
   }
   desenharEscolhaHora();
   DialogoCirco.desenhar(ctx, W, H); // ingressos de resposta e balões de fala por cima da cena (fora da luz da hora, como o balãozinho A)
-  if (!troca && !chegada && !escolhaHora && !jog.uso && !jog.acao && !DialogoCirco.ativo() && relogio - (jog.arremesso || -9) > 1 && usoPerto()) { // balãozinho "A" quando dá para usar algo ali
+  if (!troca && !chegada && !escolhaHora && !jog.uso && !jog.acao && !DialogoCirco.ativo() && !seguraBussolaAgora() && relogio - (jog.arremesso || -9) > 1 && usoPerto()) { // balãozinho "A" quando dá para usar algo ali
     const bx = Math.round(jog.x), by = Math.round(jog.y) - 44 + (Math.sin(t * 4) > 0 ? 0 : 1);
     ctx.fillStyle = '#24121a'; ctx.fillRect(bx - 5, by - 1, 11, 9); ctx.fillRect(bx - 6, by, 13, 7); ctx.fillRect(bx - 1, by + 8, 3, 2);
     ctx.fillStyle = '#f0e0b0'; ctx.fillRect(bx - 4, by, 9, 7); ctx.fillRect(bx - 5, by + 1, 11, 5); ctx.fillRect(bx, by + 7, 1, 2);
@@ -4636,9 +5018,11 @@ function desenhar(t) {
     ctx.fillStyle = 'rgba(10,12,30,0.35)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(247,243,232,0.45)'; ctx.stroke();
     ctx.beginPath(); ctx.arc(joy.x, joy.y, 10, 0, Math.PI * 2); ctx.fillStyle = 'rgba(247,243,232,0.6)'; ctx.fill();
   }
+  desenharFimDoAto();                     // clarão, preto em silêncio e a chamada do Ato IV
 }
 
 let ultimo = 0, relogio = 0; // relogio: tempo em segundos (o mesmo t usado no desenho)
+let tempoParado = 0;         // ms passados com o aviso "Gire o aparelho": o relogio não anda nesse tempo
 function mostrarNaTela() {
   const r = tela.getBoundingClientRect(), px = r.width * (window.devicePixelRatio || 1);
   const k = Math.max(1, Math.ceil(px / W - 0.01));
@@ -4647,13 +5031,40 @@ function mostrarNaTela() {
   telaCtx.drawImage(canvas, 0, 0, tela.width, tela.height);
 }
 function quadro(agora) {
-  const dt = Math.min(0.05, (agora - ultimo) / 1000 || 0); ultimo = agora; relogio = agora / 1000;
+  if (pausaGirar) {   // aviso "Gire o aparelho" na tela: tudo parado, e ao deitar segue de onde parou
+    if (ultimo) tempoParado += agora - ultimo;
+    ultimo = agora; requestAnimationFrame(quadro); return;
+  }
+  const dt = Math.min(0.05, (agora - ultimo) / 1000 || 0); ultimo = agora; relogio = (agora - tempoParado) / 1000;
   atualizar(dt);
-  desenhar(agora / 1000);
+  desenhar(relogio);
   mostrarNaTela();
   requestAnimationFrame(quadro);
 }
 requestAnimationFrame(quadro);
+// Botões do canto de cima, como no jogo (pedido do usuário, 2026-12-11): tela cheia (mesma função alternarTelaCheia
+// de js/game.js, a página inteira) e configurações, que por enquanto não faz nada. Em tela cheia a página de testes
+// some e fica só o palco. O foco sai do botão logo depois do clique, senão Espaço/Enter (que são "usar") o apertariam.
+{
+  const emTelaCheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function alternarTelaCheia() {
+    if (!emTelaCheia()) {
+      const elem = document.documentElement;
+      if (elem.requestFullscreen) elem.requestFullscreen().catch(err => console.log(err));
+      else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
+  }
+  const marcar = () => document.body.classList.toggle('tela-cheia', emTelaCheia());
+  document.addEventListener('fullscreenchange', marcar);
+  document.addEventListener('webkitfullscreenchange', marcar);
+  const btnTela = document.getElementById('btnTelaCheia'), btnConfig = document.getElementById('btnConfig');
+  for (const b of [btnTela, btnConfig]) if (b) b.addEventListener('pointerdown', e => e.preventDefault());   // não pega o foco
+  if (btnTela) btnTela.addEventListener('click', () => { alternarTelaCheia(); btnTela.blur(); });
+  if (btnConfig) btnConfig.addEventListener('click', () => btnConfig.blur());                                  // sem função por enquanto
+}
 // Painel de teste do tempo (na página): pular de hora, prender o clima e acelerar o relógio
 {
   const hora = document.getElementById('tHora'), horaTxt = document.getElementById('tHoraTxt');
@@ -4678,7 +5089,7 @@ window.__circo = () => {
   return { area: area.id, x: jog.x, y: jog.y, dir: jog.dir, andando: jog.andando, trocando: !!troca, chegando: !!chegada, saida: aviso.textContent,
     vigia: v.dir + (v.dir === 'lado' && v.esquerda ? '-esq' : ''), vigiaX: v.x, vigiaY: v.y, vigiaAndando: v.andando,
     bolas: area.bolas.map(b => [Math.round(b.x), Math.round(b.y)]),
-    hora: tempo.hora, clima: clima.atual, pegadas: pegadas.length, pedras: pedrasLago.map(p => [Math.round(p.x1), Math.round(p.y1)]), intens: clima.intens, molhado: clima.molhado, neveChao: clima.neveChao,
+    hora: tempo.hora, clima: clima.atual, pedras: pedrasLago.map(p => [Math.round(p.x1), Math.round(p.y1)]), intens: clima.intens, molhado: clima.molhado,
     uso: jog.uso ? jog.uso.pose + ':' + jog.uso.dir + (jog.uso.esquerda ? '-esq' : '') + '@' + Math.round(jog.uso.cx) + ',' + Math.round(jog.uso.fy) : null, podeUsar: !!usoPerto(),
     jabutis: AREAS.jabutis.npcs.map(n => [Math.round(n.x), Math.round(n.y), n.dir + (n.dir === 'lado' && n.esquerda ? '-esq' : ''), n.escondido > 0 ? 'escondido' : n.andando ? 'andando' : 'parado']), pulando: !!jog.acao, cortina: !!(troca && troca.cortina),
     gemeo: (() => { const g = GEMEO_NPC, naArea = g.area === null ? true : AREAS[g.area] && AREAS[g.area].npcs.includes(g);
@@ -4741,10 +5152,10 @@ window.__circo = () => {
 // Só existe se o teste definir window.__testeCirco antes de carregar
 if (window.__testeCirco === true) {
   window.__circoTeleporte = (x, y) => { chegada = null; jog.x = x; jog.y = y; jog.uso = null; saidaEspera = 0; };
-  window.__circoTempo = (hora, tipo, chao) => { // fixa hora e clima na hora (chao: quanto já molhou/nevou, 0 a 1)
+  window.__circoTempo = (hora, tipo, chao) => { // fixa hora e clima na hora (chao: quanto já molhou, 0 a 1)
     tempo.hora = hora; tempo.velocidade = 0;
     if (tipo) { clima.fixo = clima.alvo = clima.atual = tipo; clima.intens = tipo === 'limpo' ? 0 : 1; }
-    clima.molhado = tipo === 'chuva' ? (chao || 0) : 0; clima.neveChao = tipo === 'neve' ? (chao || 0) : 0;
+    clima.molhado = tipo === 'chuva' ? (chao || 0) : 0;
   };
   window.__circoArea = (id, x, y) => { chegada = null; troca = null; trocarPara(id, x, y); saidaEspera = 0; };
   window.__circoHistoria = muda => Object.assign(historia, muda); // pular etapas da história nos testes

@@ -13,6 +13,13 @@ h1{font-size:clamp(22px,4vw,32px);margin:0;font-weight:normal}
 .btn-a{display:none;position:absolute;right:4%;bottom:9%;width:clamp(48px,9vw,72px);height:clamp(48px,9vw,72px);border-radius:50%;border:3px solid #24121a;background:#f0e0b0;color:#b8323a;font:inherit;font-size:clamp(20px,4vw,30px);box-shadow:0 4px 0 #24121a;opacity:.85;touch-action:none;user-select:none;-webkit-user-select:none}
 .btn-a:active{transform:translateY(3px);box-shadow:0 1px 0 #24121a}
 @media (pointer:coarse){.btn-a{display:block}}
+/* Botão da bússola (segurar = a Lalai ergue a bússola): só no toque e só depois que o Bobinsky explica o que ela é */
+.btn-b{display:none;position:absolute;right:calc(4% + clamp(48px,9vw,72px) + 14px);bottom:5%;width:clamp(44px,8vw,62px);height:clamp(44px,8vw,62px);padding:0;border-radius:50%;border:3px solid #24121a;background:#2a2148;box-shadow:0 4px 0 #24121a;opacity:.85;touch-action:none;user-select:none;-webkit-user-select:none}
+.btn-b img{display:block;width:64%;margin:auto;image-rendering:pixelated;pointer-events:none}
+.btn-b.apertado{transform:translateY(3px);box-shadow:0 1px 0 #24121a}
+@media (pointer:coarse){.btn-b.disponivel{display:block}}
+/* Cena da partida pela fenda: o HUD sai de quadro */
+.stage.sem-hud .hud-esq,.stage.sem-hud .obj-aviso,.stage.sem-hud .btn-a,.stage.sem-hud .btn-b,.stage.sem-hud .hud-dir{opacity:0;pointer-events:none;transition:opacity .8s}
 canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}
 /* a tela do jogo já chega ampliada por número inteiro (ver mostrarNaTela): o navegador só suaviza a redução final */
 #circo{image-rendering:auto}
@@ -87,3 +94,22 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-acti
 .obj-cartao.com-dica .obj-seta::before{animation-duration:.9s}
 .obj-cartao.aberto .obj-dica{display:none}
 @keyframes objDica{0%,100%{opacity:.45}50%{opacity:1}}
+
+/* Botões do jogo (tela cheia e configurações) na borda direita, um embaixo do outro; o relógio fica à esquerda deles.
+   Mesmo tamanho dos espaços de Objetos (.hud-espaco) e a mesma margem do canto esquerdo (pedido do usuário).
+   Moldura de circo: plaquinha creme do ingresso com contorno marrom, filete dourado e quatro lampadinhas
+   nos cantos que acendem alternadas, como num letreiro. Ícones em pixel, no vermelho do botão A. */
+.hud-dir{position:absolute;top:clamp(6px,1.6vmin,14px);right:clamp(6px,1.6vmin,14px);display:flex;flex-direction:column;gap:clamp(5px,1vmin,8px);z-index:4;transition:opacity .8s}
+.btn-hud-circo{position:relative;width:clamp(28px,5vmin,42px);height:clamp(28px,5vmin,42px);padding:0;border:3px solid #24121a;border-radius:5px;background:#f0e0b0;box-shadow:0 3px 0 #24121a,inset 0 0 0 2px #f0e0b0,inset 0 0 0 3px #c6a16b;cursor:pointer;opacity:.92;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.btn-hud-circo svg{display:block;width:50%;height:50%;margin:auto;fill:#b8323a;pointer-events:none}
+.btn-hud-circo::before,.btn-hud-circo::after{content:"";position:absolute;inset:1px;pointer-events:none;background-repeat:no-repeat;background-size:5px 5px;animation:lampadas 1.4s steps(1) infinite}
+.btn-hud-circo::before{background-image:radial-gradient(circle,#ffe58a 0 1.5px,#c8862a 1.6px 2.4px,transparent 2.5px),radial-gradient(circle,#ffe58a 0 1.5px,#c8862a 1.6px 2.4px,transparent 2.5px);background-position:left top,right bottom}
+.btn-hud-circo::after{background-image:radial-gradient(circle,#ffe58a 0 1.5px,#c8862a 1.6px 2.4px,transparent 2.5px),radial-gradient(circle,#ffe58a 0 1.5px,#c8862a 1.6px 2.4px,transparent 2.5px);background-position:right top,left bottom;animation-delay:-.7s}
+@keyframes lampadas{0%{opacity:1}50%{opacity:.35}}
+.btn-hud-circo:hover{background:#f6e8c0}
+.btn-hud-circo:active{transform:translateY(2px);box-shadow:0 1px 0 #24121a,inset 0 0 0 2px #f0e0b0,inset 0 0 0 3px #c6a16b}
+/* Tela cheia: só o palco, centralizado em 16:9 sobre o preto (o resto da página de testes some) */
+body.tela-cheia{background:#000}
+body.tela-cheia .app{width:100vw;height:100vh;height:100dvh;margin:0;display:flex;align-items:center;justify-content:center}
+body.tela-cheia header,body.tela-cheia .painel{display:none}
+body.tela-cheia .stage{width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9));border:0;border-radius:0;box-shadow:none}
