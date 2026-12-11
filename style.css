@@ -1,0 +1,115 @@
+*{box-sizing:border-box}
+/* Mesma fonte pixel do jogo (assets/fonts/lalai-pixel.otf) */
+@font-face{font-family:'LalaiPixel';src:url('lalai-pixel.otf') format('opentype');font-display:block}
+:root{--text:#eee6da;--muted:#a99fb4;--accent:#f0b43c}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#2a1d33 0%,#120d18 65%);color:var(--text);font-family:'LalaiPixel',system-ui,sans-serif}
+.app{width:min(1100px,calc(100% - 32px));margin:24px auto 40px}
+.eyebrow{font-size:11px;letter-spacing:.18em;color:var(--accent);margin:0 0 6px}
+h1{font-size:clamp(22px,4vw,32px);margin:0;font-weight:normal}
+.sub{margin:6px 0 16px;color:var(--muted);font-size:14px}
+.stage{background:#0b0810;border:1px solid #4a3346;border-radius:12px;overflow:hidden;box-shadow:0 18px 60px #0008}
+.stage{position:relative}
+/* Botão A (usar): só aparece em telas de toque; no teclado é E, Espaço ou Enter */
+.btn-a{display:none;position:absolute;right:4%;bottom:9%;width:clamp(48px,9vw,72px);height:clamp(48px,9vw,72px);border-radius:50%;border:3px solid #24121a;background:#f0e0b0;color:#b8323a;font:inherit;font-size:clamp(20px,4vw,30px);box-shadow:0 4px 0 #24121a;opacity:.85;touch-action:none;user-select:none;-webkit-user-select:none}
+.btn-a:active{transform:translateY(3px);box-shadow:0 1px 0 #24121a}
+@media (pointer:coarse){.btn-a{display:block}}
+/* Botão da bússola (segurar = a Lalai ergue a bússola): só no toque e só depois que o Bobinsky explica o que ela é */
+.btn-b{display:none;position:absolute;right:calc(4% + clamp(48px,9vw,72px) + 14px);bottom:5%;width:clamp(44px,8vw,62px);height:clamp(44px,8vw,62px);padding:0;border-radius:50%;border:3px solid #24121a;background:#2a2148;box-shadow:0 4px 0 #24121a;opacity:.85;touch-action:none;user-select:none;-webkit-user-select:none}
+.btn-b img{display:block;width:64%;margin:auto;image-rendering:pixelated;pointer-events:none}
+.btn-b.apertado{transform:translateY(3px);box-shadow:0 1px 0 #24121a}
+@media (pointer:coarse){.btn-b.disponivel{display:block}}
+/* Cena da partida pela fenda: o HUD sai de quadro */
+.stage.sem-hud .hud-esq,.stage.sem-hud .obj-aviso,.stage.sem-hud .btn-a,.stage.sem-hud .btn-b,.stage.sem-hud .hud-dir{opacity:0;pointer-events:none;transition:opacity .8s}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}
+/* a tela do jogo já chega ampliada por número inteiro (ver mostrarNaTela): o navegador só suaviza a redução final */
+#circo{image-rendering:auto}
+.painel{margin:12px 0;padding:12px 15px;background:#1a1320;border:1px solid #3a2a40;border-radius:10px}
+.saida{margin:0;color:var(--accent);font-size:15px;min-height:1.4em}
+.tempo{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0 0;font-size:13px;color:var(--muted)}
+.tempo label{display:flex;align-items:center;gap:8px}
+.tempo input[type=range]{width:min(220px,50vw);accent-color:var(--accent)}
+.tempo .grupo{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.tempo button{font:inherit;font-size:12px;color:var(--text);background:#2a1f30;border:1px solid #4a3346;border-radius:6px;padding:5px 9px;cursor:pointer}
+.tempo button.ativo{background:var(--accent);color:#24121a;border-color:var(--accent)}
+.dica{margin:8px 0 0;color:var(--muted);font-size:13px}
+@media(max-width:650px){.app{width:calc(100% - 16px);margin:12px auto 25px}}
+/* Objetos e Objetivos (HUD) — o quadro "Objetos" copia o visual do jogo principal (css/style.css, #inventoryBox):
+   rótulo dourado pequeno em maiúsculas, espaços escuros e o objeto brilhando. Os objetivos ficam SEMPRE na tela,
+   resumidos numa linha, e expandem ao clicar/tocar. PROTÓTIPO para aprovação. */
+.hud-esq{position:absolute;top:clamp(6px,1.6vmin,14px);left:clamp(6px,1.6vmin,14px);display:flex;flex-direction:column;gap:clamp(6px,1.2vmin,10px);align-items:flex-start;z-index:4;pointer-events:none;max-width:min(330px,56%)}
+.hud-bloco{display:flex;flex-direction:column;align-items:flex-start;pointer-events:auto}
+.hud-rotulo{display:block;font-family:'LalaiPixel',Georgia,serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(198,161,107,.85);user-select:none;margin-bottom:4px;line-height:1;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+.hud-espacos{display:flex;gap:4px}
+.hud-espaco{width:clamp(28px,5vmin,42px);height:clamp(28px,5vmin,42px);background-color:rgba(10,8,12,.42);backdrop-filter:blur(6px) saturate(.85);-webkit-backdrop-filter:blur(6px) saturate(.85);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.hud-espaco img{width:80%;height:80%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 0 5px rgba(198,161,107,.45))}
+
+/* Cartão de objetivos: resumo sempre visível; a seta ⌄ balançando avisa que dá para expandir */
+.obj-cartao{pointer-events:auto;cursor:pointer;width:100%;box-sizing:border-box;background-color:rgba(10,8,12,.46);backdrop-filter:blur(6px) saturate(.85);-webkit-backdrop-filter:blur(6px) saturate(.85);border:1px solid rgba(255,255,255,.1);border-left:2px solid rgba(198,161,107,.5);border-radius:4px;padding:6px 10px 7px;font-family:'LalaiPixel',Georgia,serif;color:#E9DFD2;box-shadow:0 2px 10px rgba(0,0,0,.35);transition:background-color .2s,border-color .2s;-webkit-tap-highlight-color:transparent}
+.obj-cartao:hover,.obj-cartao:focus-visible,.obj-cartao.aberto{background-color:rgba(10,8,12,.62);border-color:rgba(255,255,255,.18)}
+.obj-cartao:focus-visible{outline:none}
+.obj-resumo{display:flex;align-items:flex-start;gap:8px}
+.obj-resumo .hud-rotulo{margin-bottom:0;flex:0 0 auto;padding-top:2px}
+.obj-linhas{margin:0;padding:0;list-style:none;flex:1 1 120px;min-width:0}
+.obj-linhas li{font-size:12px;line-height:1.35;padding-left:11px;position:relative;margin:0 0 2px}
+.obj-linhas li:last-child{margin-bottom:0}
+.obj-linhas li::before{content:'▸';position:absolute;left:0;color:rgba(198,161,107,.55)}
+.obj-linhas li.agora::before{color:#e8b43c}
+.obj-linhas li.vazio{color:rgba(233,223,210,.55);font-style:italic}
+.obj-linhas li.vazio::before{content:''}
+.obj-seta{flex:0 0 auto;width:9px;height:9px;position:relative;margin-top:4px}
+.obj-seta::before{content:'';position:absolute;left:0;top:1px;width:0;height:0;border:4px solid transparent;border-top-color:rgba(198,161,107,.9);animation:objAcena 1.8s ease-in-out infinite}
+.obj-cartao.aberto .obj-seta::before{top:-3px;border-top-color:transparent;border-bottom-color:rgba(198,161,107,.9);animation:none}
+@keyframes objAcena{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(2px)}90%{transform:translateY(0)}}
+.obj-detalhe{display:none;margin-top:6px;border-top:1px solid rgba(255,255,255,.1);padding-top:6px}
+.obj-abas{display:flex;gap:4px;margin-bottom:6px}
+.obj-aba{flex:1 1 0;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:2px;color:rgba(233,223,210,.6);font-family:inherit;font-size:9px;letter-spacing:.14em;text-transform:uppercase;padding:4px 2px;cursor:pointer;position:relative}
+.obj-aba:hover{color:rgba(233,223,210,.9)}
+.obj-aba.ativa{background:rgba(198,161,107,.16);border-color:rgba(198,161,107,.42);color:#f6ecd8}
+.obj-ponto{display:none;position:absolute;top:2px;right:3px;width:5px;height:5px;border-radius:50%;background:#e8b43c;box-shadow:0 0 4px #e8b43c}
+.obj-conteudo{max-height:40vh;overflow-y:auto}
+.obj-cartao.aberto .obj-detalhe{display:block}
+.obj-secao{margin:6px 0 3px;font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:rgba(198,161,107,.75)}
+.obj-secao:first-child{margin-top:0}
+.obj-detalhe ul{margin:0;padding:0;list-style:none}
+.obj-detalhe li{margin:0 0 5px;font-size:12px;line-height:1.4;padding-left:11px;position:relative}
+.obj-detalhe li::before{content:'▸';position:absolute;left:0;color:rgba(198,161,107,.55)}
+.obj-detalhe li.agora::before{color:#e8b43c}
+.obj-detalhe li.agora>span{color:#f3e3c0}
+.obj-detalhe li em{display:block;font-style:normal;font-size:11px;line-height:1.35;color:rgba(233,223,210,.62);margin-top:1px}
+.obj-detalhe .obj-feitos li{color:rgba(233,223,210,.4);text-decoration:line-through}
+.obj-detalhe .obj-feitos li::before{content:'✓';text-decoration:none;color:rgba(198,161,107,.4)}
+.obj-vazio{margin:0;font-size:11px;color:rgba(233,223,210,.5);font-style:italic}
+/* brilho rápido quando um objetivo entra ou é cumprido */
+.obj-cartao.novo{animation:objBrilha 2.2s ease-out}
+@keyframes objBrilha{0%,60%{border-color:rgba(232,180,60,.75);box-shadow:0 0 10px rgba(232,180,60,.28),0 2px 10px rgba(0,0,0,.35)}100%{border-color:rgba(255,255,255,.1);box-shadow:0 2px 10px rgba(0,0,0,.35)}}
+.obj-detalhe .obj-descobertas li::before{content:'✦';color:#e8b43c}
+/* aviso de descoberta nova, no alto da tela */
+.obj-aviso{position:absolute;top:clamp(8px,2vmin,18px);left:50%;transform:translate(-50%,-12px);opacity:0;transition:opacity .35s,transform .35s;z-index:6;pointer-events:none;max-width:62%;background-color:rgba(10,8,12,.5);backdrop-filter:blur(6px) saturate(.85);-webkit-backdrop-filter:blur(6px) saturate(.85);border:1px solid rgba(255,255,255,.12);border-radius:4px;padding:6px 14px;font-family:'LalaiPixel',Georgia,serif;font-size:12px;line-height:1.4;color:#E9DFD2;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+.obj-aviso.ver{opacity:1;transform:translate(-50%,0)}
+.obj-aviso-rotulo{display:block;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:#e8b43c;margin-bottom:2px}
+/* dica da primeira vez: ensina que o cartão abre */
+.obj-dica{display:none;margin:4px 0 0;font-size:10px;letter-spacing:.06em;color:rgba(232,180,60,.9);text-align:right;animation:objDica 1.6s ease-in-out infinite}
+.obj-cartao.com-dica .obj-dica{display:block}
+.obj-cartao.com-dica{border-color:rgba(232,180,60,.5)}
+.obj-cartao.com-dica .obj-seta::before{animation-duration:.9s}
+.obj-cartao.aberto .obj-dica{display:none}
+@keyframes objDica{0%,100%{opacity:.45}50%{opacity:1}}
+
+/* Botões do jogo (tela cheia e configurações) na borda direita, um embaixo do outro; o relógio fica à esquerda deles.
+   Mesmo tamanho dos espaços de Objetos (.hud-espaco) e a mesma margem do canto esquerdo (pedido do usuário).
+   Moldura de circo: plaquinha creme do ingresso com contorno marrom, filete dourado e quatro lampadinhas
+   nos cantos que acendem alternadas, como num letreiro. Ícones em pixel, no vermelho do botão A. */
+.hud-dir{position:absolute;top:clamp(6px,1.6vmin,14px);right:clamp(6px,1.6vmin,14px);display:flex;flex-direction:column;gap:clamp(5px,1vmin,8px);z-index:4;transition:opacity .8s}
+.btn-hud-circo{position:relative;width:clamp(28px,5vmin,42px);height:clamp(28px,5vmin,42px);padding:0;border:3px solid #24121a;border-radius:5px;background:#f0e0b0;box-shadow:0 3px 0 #24121a,inset 0 0 0 2px #f0e0b0,inset 0 0 0 3px #c6a16b;cursor:pointer;opacity:.92;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.btn-hud-circo svg{display:block;width:50%;height:50%;margin:auto;fill:#b8323a;pointer-events:none}
+.btn-hud-circo::before,.btn-hud-circo::after{content:"";position:absolute;inset:1px;pointer-events:none;background-repeat:no-repeat;background-size:5px 5px;animation:lampadas 1.4s steps(1) infinite}
+.btn-hud-circo::before{background-image:radial-gradient(circle,#ffe58a 0 1.5px,#c8862a 1.6px 2.4px,transparent 2.5px),radial-gradient(circle,#ffe58a 0 1.5px,#c8862a 1.6px 2.4px,transparent 2.5px);background-position:left top,right bottom}
+.btn-hud-circo::after{background-image:radial-gradient(circle,#ffe58a 0 1.5px,#c8862a 1.6px 2.4px,transparent 2.5px),radial-gradient(circle,#ffe58a 0 1.5px,#c8862a 1.6px 2.4px,transparent 2.5px);background-position:right top,left bottom;animation-delay:-.7s}
+@keyframes lampadas{0%{opacity:1}50%{opacity:.35}}
+.btn-hud-circo:hover{background:#f6e8c0}
+.btn-hud-circo:active{transform:translateY(2px);box-shadow:0 1px 0 #24121a,inset 0 0 0 2px #f0e0b0,inset 0 0 0 3px #c6a16b}
+/* Tela cheia: só o palco, centralizado em 16:9 sobre o preto (o resto da página de testes some) */
+body.tela-cheia{background:#000}
+body.tela-cheia .app{width:100vw;height:100vh;height:100dvh;margin:0;display:flex;align-items:center;justify-content:center}
+body.tela-cheia header,body.tela-cheia .painel{display:none}
+body.tela-cheia .stage{width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9));border:0;border-radius:0;box-shadow:none}
